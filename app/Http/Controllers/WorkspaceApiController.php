@@ -362,12 +362,6 @@ class WorkspaceApiController extends Controller
 
             $grandTotal = max(0, $subtotal + $deliveryFee - $discount);
 
-            // Potong deposit pelanggan jika bayar pakai deposit
-            if ($validated['payment_status'] === 'paid' && ($validated['payment_method'] ?? '') === 'deposit_rp') {
-                abort_if($customer->deposit_balance_rp < $grandTotal, 422, 'Saldo Deposit Rupiah pelanggan tidak mencukupi.');
-                $customer->decrement('deposit_balance_rp', $grandTotal);
-            }
-
             $invoiceCode = 'INV-'.strtoupper(substr($branch->code, 0, 3)).'-'.now()->format('ymd').'-'.strtoupper(Str::random(3));
 
             $order = Order::create([
@@ -393,6 +387,15 @@ class WorkspaceApiController extends Controller
                 'precheck_condition_notes' => $validated['precheck_condition_notes'] ?? null,
                 'b2b_batch_code' => $validated['order_type'] === 'b2b' ? ('B2B-'.now()->format('Ym')) : null,
             ]);
+
+            // Potong deposit setelah nota ada agar riwayat deposit bisa menunjuk ke nota; abort tetap me-rollback nota.
+            if ($validated['payment_status'] === 'paid' && ($validated['payment_method'] ?? '') === 'deposit_rp') {
+                $customer->adjustDeposit(-$grandTotal, 'payment', [
+                    'branch_id' => $branch->id,
+                    'order_id' => $order->id,
+                    'notes' => "Bayar nota {$invoiceCode}",
+                ]);
+            }
 
             foreach ($preparedItems as $item) {
                 $order->items()->create($item);
@@ -544,9 +547,11 @@ class WorkspaceApiController extends Controller
 
             if ($shouldCollectPayment) {
                 if ($validated['payment_method'] === 'deposit_rp') {
-                    $customer = Customer::findOrFail($order->customer_id);
-                    abort_if($customer->deposit_balance_rp < $order->total_amount, 422, 'Saldo deposit pelanggan kurang.');
-                    $customer->decrement('deposit_balance_rp', $order->total_amount);
+                    Customer::findOrFail($order->customer_id)->adjustDeposit(-$order->total_amount, 'payment', [
+                        'branch_id' => $order->branch_id,
+                        'order_id' => $order->id,
+                        'notes' => "Bayar nota {$order->invoice_code}",
+                    ]);
                 }
 
                 $order->update([
@@ -615,6 +620,18 @@ class WorkspaceApiController extends Controller
         RateLimiter::clear($pinThrottleKey);
 
         DB::transaction(function () use ($order, $validated, $user, $tenant) {
+            // Kunci & cek ulang agar void ganda tidak mengoreksi kas / mengembalikan deposit dua kali.
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            abort_if($order->process_status === 'voided', 422, 'Nota ini sudah dibatalkan.');
+
+            if ($order->payment_status === 'paid' && $order->payment_method === 'deposit_rp') {
+                Customer::findOrFail($order->customer_id)->adjustDeposit((int) $order->total_amount, 'refund', [
+                    'branch_id' => $order->branch_id,
+                    'order_id' => $order->id,
+                    'notes' => "Pengembalian dari nota batal {$order->invoice_code}",
+                ]);
+            }
+
             if ($order->payment_status === 'paid' && $order->payment_method === 'cash') {
                 CashierShift::where('branch_id', $order->branch_id)
                     ->where('status', 'open')
@@ -1037,15 +1054,25 @@ class WorkspaceApiController extends Controller
             'topup_deposit_rp' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $customer = Customer::create([
-            'branch_id' => $validated['branch_id'] ?? $request->user()->branch_id,
-            'name' => $validated['name'],
-            'phone_wa' => $validated['phone_wa'],
-            'address' => $validated['address'] ?? null,
-            'permanent_notes' => $validated['permanent_notes'] ?? null,
-            'is_b2b' => (bool) ($validated['is_b2b'] ?? false),
-            'deposit_balance_rp' => (int) ($validated['topup_deposit_rp'] ?? 0),
-        ]);
+        $customer = DB::transaction(function () use ($validated, $request) {
+            $customer = Customer::create([
+                'branch_id' => $validated['branch_id'] ?? $request->user()->branch_id,
+                'name' => $validated['name'],
+                'phone_wa' => $validated['phone_wa'],
+                'address' => $validated['address'] ?? null,
+                'permanent_notes' => $validated['permanent_notes'] ?? null,
+                'is_b2b' => (bool) ($validated['is_b2b'] ?? false),
+            ]);
+
+            if (! empty($validated['topup_deposit_rp'])) {
+                $customer->adjustDeposit((int) $validated['topup_deposit_rp'], 'topup', [
+                    'branch_id' => $customer->branch_id,
+                    'notes' => 'Saldo awal saat pelanggan didaftarkan',
+                ]);
+            }
+
+            return $customer;
+        });
 
         return response()->json(['message' => 'Pelanggan berhasil disimpan!', 'customer' => $customer], 201);
     }
@@ -1110,7 +1137,10 @@ class WorkspaceApiController extends Controller
         $branch = Branch::findOrFail($validated['branch_id']);
 
         DB::transaction(function () use ($customer, $validated, $user, $branch) {
-            $customer->increment('deposit_balance_rp', $validated['amount_rp']);
+            $customer->adjustDeposit($validated['amount_rp'], 'topup', [
+                'branch_id' => $branch->id,
+                'payment_method' => $validated['payment_method'],
+            ]);
 
             AuditLog::create([
                 'tenant_id' => $user->tenant_id,
@@ -1133,6 +1163,19 @@ class WorkspaceApiController extends Controller
         });
 
         return response()->json(['message' => 'Saldo deposit pelanggan berhasil ditambah!']);
+    }
+
+    public function depositHistory(Request $request, Customer $customer)
+    {
+        abort_unless(in_array($request->user()->role, ['owner', 'admin_branch', 'cashier'], true), 403);
+
+        return response()->json([
+            'transactions' => $customer->depositTransactions()
+                ->with(['actor:id,name', 'order:id,invoice_code'])
+                ->latest('id')
+                ->limit(50)
+                ->get(),
+        ]);
     }
 
     public function storePickupTask(Request $request)

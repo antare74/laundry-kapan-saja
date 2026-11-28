@@ -56,6 +56,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/customers/{customer}/update', [WorkspaceApiController::class, 'updateCustomer']);
         Route::post('/customers/{customer}/delete', [WorkspaceApiController::class, 'deleteCustomer']);
         Route::post('/customers/{customer}/topup', [WorkspaceApiController::class, 'topupCustomerDeposit']);
+        Route::get('/customers/{customer}/deposit-history', [WorkspaceApiController::class, 'depositHistory']);
 
         Route::post('/deliveries/pickup', [WorkspaceApiController::class, 'storePickupTask']);
         Route::post('/deliveries/{delivery}/update', [WorkspaceApiController::class, 'updateDelivery']);

@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\DepositTransaction;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
@@ -173,6 +174,88 @@ class OperationalGuardrailsTest extends TestCase
 
         $this->assertSame((int) $customer->deposit_balance_rp + 75000, (int) $customer->fresh()->deposit_balance_rp);
         $this->assertTrue(AuditLog::where('action', 'DEPOSIT_TOPUP')->where('actor_user_id', $this->cashier->id)->exists());
+    }
+
+    public function test_deposit_history_records_topup_and_payment_and_matches_balance(): void
+    {
+        $order = $this->createOrder();
+        $customer = $order->customer;
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/customers/{$customer->id}/topup", [
+            'amount_rp' => 1000000,
+            'payment_method' => 'transfer',
+            'branch_id' => $this->branchId,
+        ])->assertOk();
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/pay", [
+            'payment_method' => 'deposit_rp',
+        ])->assertOk();
+
+        $history = DepositTransaction::where('customer_id', $customer->id)->orderBy('id')->get();
+
+        $this->assertSame(['topup', 'payment'], $history->pluck('type')->all());
+        $this->assertSame('transfer', $history[0]->payment_method);
+        $this->assertSame($this->cashier->id, $history[0]->actor_user_id);
+        $this->assertSame(-(int) $order->total_amount, $history[1]->amount_rp);
+        $this->assertSame($order->id, $history[1]->order_id);
+        $this->assertSame((int) $customer->fresh()->deposit_balance_rp, $history[1]->balance_after_rp);
+        $this->assertSame((int) $customer->fresh()->deposit_balance_rp, (int) $history->sum('amount_rp'));
+    }
+
+    public function test_voiding_deposit_paid_order_refunds_once_and_shows_in_history(): void
+    {
+        $order = $this->createOrder();
+        $customer = $order->customer;
+        $customer->adjustDeposit(1000000, 'topup');
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/pay", ['payment_method' => 'deposit_rp'])->assertOk();
+
+        foreach ([200, 422] as $expectedStatus) {
+            $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/void", [
+                'owner_pin' => '1234',
+                'reason' => 'Salah input nota',
+            ])->assertStatus($expectedStatus);
+        }
+
+        $this->assertSame(1000000, (int) $customer->fresh()->deposit_balance_rp);
+
+        $history = $this->actingAs($this->cashier)->getJson("/api/workspace/customers/{$customer->id}/deposit-history")
+            ->assertOk()
+            ->json('transactions');
+
+        $this->assertSame(['refund', 'payment', 'topup'], array_column($history, 'type'));
+        $this->assertSame($order->invoice_code, $history[0]['order']['invoice_code']);
+        $this->assertSame($this->cashier->name, $history[0]['actor']['name']);
+    }
+
+    public function test_deposit_history_is_hidden_from_courier(): void
+    {
+        $courier = User::where('email', 'kurir@berkahlaundry.id')->firstOrFail();
+        $customer = Customer::where('tenant_id', $courier->tenant_id)->firstOrFail();
+
+        $this->actingAs($courier)->getJson("/api/workspace/customers/{$customer->id}/deposit-history")->assertForbidden();
+    }
+
+    public function test_paying_new_order_with_insufficient_deposit_rolls_back_everything(): void
+    {
+        $customer = Customer::create(['name' => 'Saldo Tipis', 'phone_wa' => '081200003333', 'tenant_id' => $this->cashier->tenant_id]);
+        $packageId = $this->actingAs($this->cashier)->getJson('/api/workspace/bootstrap')->json('packages.0.id');
+        $ordersBefore = Order::count();
+
+        $this->actingAs($this->cashier)->postJson('/api/workspace/orders', [
+            'branch_id' => $this->branchId,
+            'customer_id' => $customer->id,
+            'order_type' => 'walkin',
+            'total_pieces' => 5,
+            'parfum_choice' => 'Sakura Fresh',
+            'payment_status' => 'paid',
+            'payment_method' => 'deposit_rp',
+            'items' => [['service_package_id' => $packageId, 'qty' => 5]],
+        ])->assertStatus(422);
+
+        $this->assertSame($ordersBefore, Order::count());
+        $this->assertSame(0, (int) $customer->fresh()->deposit_balance_rp);
+        $this->assertFalse(DepositTransaction::where('customer_id', $customer->id)->exists());
     }
 
     public function test_owner_pin_locks_after_five_wrong_attempts_even_with_correct_pin(): void

@@ -2053,6 +2053,25 @@ export function CustomersWindow({ state, service, notify, reload }) {
     const [topupFor, setTopupFor] = useState(null);
     const [topupForm, setTopupForm] = useState({ amount_rp: '', payment_method: 'cash' });
 
+    const [historyFor, setHistoryFor] = useState(null);
+    const [historyRows, setHistoryRows] = useState(null);
+
+    const toggleHistory = async (cust) => {
+        if (historyFor?.id === cust.id) {
+            setHistoryFor(null);
+            return;
+        }
+        setHistoryFor(cust);
+        setHistoryRows(null);
+        try {
+            const res = await service.getDepositHistory(cust.id);
+            setHistoryRows(res.transactions);
+        } catch (err) {
+            setHistoryFor(null);
+            notify(err.message, 'error');
+        }
+    };
+
     const handleTopup = async (e) => {
         e.preventDefault();
         try {
@@ -2063,6 +2082,7 @@ export function CustomersWindow({ state, service, notify, reload }) {
             });
             notify(res.message);
             setTopupFor(null);
+            setHistoryFor(null);
             await reload();
         } catch (err) {
             notify(err.message, 'error');
@@ -2174,6 +2194,14 @@ export function CustomersWindow({ state, service, notify, reload }) {
                                 </button>
                                 <button
                                     type="button"
+                                    onClick={() => toggleHistory(c)}
+                                    aria-expanded={historyFor?.id === c.id}
+                                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold"
+                                >
+                                    {historyFor?.id === c.id ? 'Tutup Riwayat' : 'Riwayat'}
+                                </button>
+                                <button
+                                    type="button"
                                     onClick={() => handleOpenEdit(c)}
                                     className="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1"
                                 >
@@ -2223,10 +2251,57 @@ export function CustomersWindow({ state, service, notify, reload }) {
                                     </button>
                                 </form>
                             )}
+                            {historyFor?.id === c.id && <DepositHistoryList rows={historyRows} />}
                         </div>
                     ))
                 )}
             </div>
+        </div>
+    );
+}
+
+const DEPOSIT_TYPE_LABELS = {
+    opening_balance: 'Saldo awal',
+    topup: 'Isi saldo',
+    payment: 'Bayar nota',
+    refund: 'Pengembalian',
+};
+
+function DepositHistoryList({ rows }) {
+    if (rows === null) {
+        return <div className="basis-full pt-3 border-t border-slate-200 text-sm text-slate-500">Memuat riwayat deposit...</div>;
+    }
+
+    if (rows.length === 0) {
+        return <div className="basis-full pt-3 border-t border-slate-200 text-sm text-slate-500">Belum ada mutasi saldo deposit.</div>;
+    }
+
+    return (
+        <div className="basis-full pt-3 border-t border-slate-200">
+            <div className="text-xs font-medium text-slate-600 mb-2">Mutasi saldo deposit (50 terakhir)</div>
+            <ul className="divide-y divide-slate-200 text-xs sm:text-sm">
+                {rows.map((row) => (
+                    <li key={row.id} className="py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+                        <div className="min-w-0">
+                            <div className="font-semibold text-slate-800">
+                                {DEPOSIT_TYPE_LABELS[row.type] || row.type}
+                                {row.order?.invoice_code && <span className="font-normal text-slate-500"> · {row.order.invoice_code}</span>}
+                            </div>
+                            <div className="text-slate-500">
+                                {new Date(row.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                {row.actor?.name && ` · ${row.actor.name}`}
+                                {row.notes && !row.order && ` · ${row.notes}`}
+                            </div>
+                        </div>
+                        <div className="text-right">
+                            <div className={`font-semibold ${row.amount_rp < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+                                {row.amount_rp < 0 ? '−' : '+'}{formatRp(Math.abs(row.amount_rp))}
+                            </div>
+                            <div className="text-slate-500">Saldo {formatRp(row.balance_after_rp)}</div>
+                        </div>
+                    </li>
+                ))}
+            </ul>
         </div>
     );
 }

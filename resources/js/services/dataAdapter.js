@@ -65,6 +65,7 @@ export function createDataService(mode) {
             apiFetch(`/api/workspace/customers/${customerId}/delete`, { method: 'POST' }),
         topupCustomerDeposit: (customerId, payload) =>
             apiFetch(`/api/workspace/customers/${customerId}/topup`, { method: 'POST', body: JSON.stringify(payload) }),
+        getDepositHistory: (customerId) => apiFetch(`/api/workspace/customers/${customerId}/deposit-history`),
         storePickupTask: (payload) =>
             apiFetch('/api/workspace/deliveries/pickup', { method: 'POST', body: JSON.stringify(payload) }),
         updateDelivery: (deliveryId, payload) =>

@@ -31,6 +31,29 @@ db.version(1).stores({
     audit_logs: '++id',
     invoices: '++id, status',
 });
+db.version(2).stores({ deposit_transactions: '++id, customer_id' });
+
+// Cermin Customer::adjustDeposit di server: ubah saldo + catat riwayat dalam satu jalur.
+async function adjustDemoDeposit(customerId, amountRp, type, extra = {}) {
+    const cust = await db.customers.get(Number(customerId));
+    const balanceAfter = Number(cust.deposit_balance_rp || 0) + amountRp;
+    if (balanceAfter < 0) {
+        throw new Error('Saldo Deposit Rupiah pelanggan tidak mencukupi.');
+    }
+    await db.customers.update(cust.id, { deposit_balance_rp: balanceAfter });
+    await db.deposit_transactions.add({
+        customer_id: cust.id,
+        type,
+        amount_rp: amountRp,
+        balance_after_rp: balanceAfter,
+        payment_method: null,
+        notes: null,
+        order: null,
+        actor: { name: 'Kasir (Mode Demo)' },
+        created_at: new Date().toISOString(),
+        ...extra,
+    });
+}
 
 const DEMO_GUIDES = [
     {
@@ -178,6 +201,18 @@ async function ensureSeeded() {
         ],
         { allKeys: true }
     );
+
+    await db.deposit_transactions.add({
+        customer_id: custIds[0],
+        type: 'opening_balance',
+        amount_rp: 75000,
+        balance_after_rp: 75000,
+        payment_method: null,
+        notes: 'Saldo awal (data contoh)',
+        order: null,
+        actor: null,
+        created_at: nowIso,
+    });
 
     const dueOverdue = new Date(Date.now() - 5 * 3600 * 1000).toISOString();
     const dueSoon = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
@@ -606,7 +641,6 @@ export const demoSandboxService = {
             if (customer.deposit_balance_rp < totalAmount) {
                 throw new Error('Saldo Deposit Rupiah pelanggan tidak mencukupi.');
             }
-            await db.customers.update(customer.id, { deposit_balance_rp: customer.deposit_balance_rp - totalAmount });
         }
 
         const invCode = `INV-DMO-${String(count + 1).padStart(3, '0')}`;
@@ -636,6 +670,13 @@ export const demoSandboxService = {
             items,
             process_logs: [],
         });
+
+        if (payload.payment_status === 'paid' && payload.payment_method === 'deposit_rp') {
+            await adjustDemoDeposit(customer.id, -totalAmount, 'payment', {
+                order: { invoice_code: invCode },
+                notes: `Bayar nota ${invCode}`,
+            });
+        }
 
         if (totalWeightKg > 0) {
             await db.branches.update(branch.id, {
@@ -739,11 +780,10 @@ export const demoSandboxService = {
         const shouldCollect = order.payment_status === 'unpaid' || (order.payment_status === 'b2b_billed' && !markPickedUp);
         if (shouldCollect) {
             if (payload.payment_method === 'deposit_rp') {
-                const cust = await db.customers.get(order.customer_id);
-                if (cust.deposit_balance_rp < order.total_amount) {
-                    throw new Error('Saldo deposit pelanggan kurang.');
-                }
-                await db.customers.update(cust.id, { deposit_balance_rp: cust.deposit_balance_rp - order.total_amount });
+                await adjustDemoDeposit(order.customer_id, -order.total_amount, 'payment', {
+                    order: { invoice_code: order.invoice_code },
+                    notes: `Bayar nota ${order.invoice_code}`,
+                });
             }
             if (payload.payment_method === 'cash') {
                 const openShift = await db.shifts.filter((s) => s.branch_id === order.branch_id && s.status === 'open').first();
@@ -773,6 +813,15 @@ export const demoSandboxService = {
                 created_at: new Date().toISOString(),
             });
             throw new Error('PIN Owner salah! (Gunakan PIN 1234 di Mode Demo). Percobaan gagal ini otomatis dicatat ke Log Anti-Curang Owner!');
+        }
+        if (order.process_status === 'voided') {
+            throw new Error('Nota ini sudah dibatalkan.');
+        }
+        if (order.payment_status === 'paid' && order.payment_method === 'deposit_rp') {
+            await adjustDemoDeposit(order.customer_id, order.total_amount, 'refund', {
+                order: { invoice_code: order.invoice_code },
+                notes: `Pengembalian dari nota batal ${order.invoice_code}`,
+            });
         }
 
         await db.orders.update(order.id, {
@@ -1021,10 +1070,13 @@ export const demoSandboxService = {
             address: payload.address || '',
             permanent_notes: payload.permanent_notes || '',
             is_b2b: Boolean(payload.is_b2b),
-            deposit_balance_rp: Number(payload.topup_deposit_rp || 0),
+            deposit_balance_rp: 0,
             deposit_balance_kg: 0,
             total_orders_count: 0,
         });
+        if (Number(payload.topup_deposit_rp) > 0) {
+            await adjustDemoDeposit(id, Number(payload.topup_deposit_rp), 'topup', { notes: 'Saldo awal saat pelanggan didaftarkan' });
+        }
         return { message: 'Pelanggan baru disimpan!', customer: await db.customers.get(id) };
     },
 
@@ -1053,11 +1105,14 @@ export const demoSandboxService = {
     },
 
     async topupCustomerDeposit(customerId, payload) {
-        const cust = await db.customers.get(Number(customerId));
-        await db.customers.update(cust.id, {
-            deposit_balance_rp: cust.deposit_balance_rp + Number(payload.amount_rp),
-        });
+        await adjustDemoDeposit(customerId, Number(payload.amount_rp), 'topup', { payment_method: payload.payment_method });
         return { message: 'Top-up deposit berhasil!' };
+    },
+
+    async getDepositHistory(customerId) {
+        // Index customer_id mengurutkan per primary key, jadi cukup dibalik untuk terbaru-dulu.
+        const rows = (await db.deposit_transactions.where('customer_id').equals(Number(customerId)).toArray()).reverse();
+        return { transactions: rows.slice(0, 50) };
     },
 
     async storePickupTask(payload) {

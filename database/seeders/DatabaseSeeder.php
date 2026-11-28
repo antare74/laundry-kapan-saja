@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\CashierShift;
 use App\Models\Customer;
 use App\Models\Delivery;
+use App\Models\DepositTransaction;
 use App\Models\EmployeeLoan;
 use App\Models\Expense;
 use App\Models\Guide;
@@ -330,6 +331,16 @@ class DatabaseSeeder extends Seeder
             'deposit_balance_rp' => 50000,
             'deposit_balance_kg' => 12.5,
             'total_orders_count' => 8,
+        ]);
+
+        DepositTransaction::create([
+            'tenant_id' => $tenant1->id,
+            'customer_id' => $custRatna->id,
+            'branch_id' => $branchTebet->id,
+            'type' => 'opening_balance',
+            'amount_rp' => 50000,
+            'balance_after_rp' => 50000,
+            'notes' => 'Saldo awal (data contoh)',
         ]);
 
         $custAndi = Customer::create([

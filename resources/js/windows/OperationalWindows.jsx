@@ -1,0 +1,2232 @@
+import React, { useState } from 'react';
+import {
+    AlertTriangle,
+    Plus,
+    Minus,
+    Trash2,
+    Search,
+    Printer,
+    ShieldAlert,
+    ArrowRight,
+    Truck,
+    Check,
+    ChevronDown,
+    Clock,
+    MessageSquareWarning,
+    Settings2,
+    Edit3,
+    X,
+    MapPin,
+    Navigation,
+} from 'lucide-react';
+import { compressImageToWebP, formatRp, getDueInfo } from '../services/dataAdapter';
+import { CourierRouteMap, GojekPinPicker } from '../components/GojekStyleMap';
+
+const CUSTOM_NOTE_PRESETS = [
+    'Jangan setrika terlalu panas',
+    'Pisah baju putih',
+    'Ada noda / kancing lepas',
+    'Lipat saja tanpa hanger',
+];
+
+export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceipt, onOpenWindow }) {
+    const packages = (state.packages || []).filter((p) => p.is_active !== false);
+    const customers = state.customers || [];
+    const isOwner = state.user?.role === 'owner';
+
+    const [custMode, setCustMode] = useState('existing');
+    const [customerId, setCustomerId] = useState('');
+    const [custSearch, setCustSearch] = useState('');
+    const [custDropdownOpen, setCustDropdownOpen] = useState(false);
+    const [newCust, setNewCust] = useState({ name: '', phone: '', address: '', notes: '' });
+    const [pkgFilter, setPkgFilter] = useState('all');
+    const [orderType, setOrderType] = useState('walkin');
+    const [totalPieces, setTotalPieces] = useState('');
+    const [parfum, setParfum] = useState('Sakura Fresh');
+    const [paymentStatus, setPaymentStatus] = useState('unpaid');
+    const [paymentMethod, setPaymentMethod] = useState('cash');
+    const [showExtra, setShowExtra] = useState(false);
+    const [discount, setDiscount] = useState(0);
+    const [precheckNotes, setPrecheckNotes] = useState('');
+    const [photoInfo, setPhotoInfo] = useState(null);
+    const [submitting, setSubmitting] = useState(false);
+
+    const [cart, setCart] = useState([]);
+
+    // Nota baru selalu mulai kosong agar tidak tercatat ke pelanggan / isi nota sebelumnya.
+    const resetForm = () => {
+        setCustMode('existing');
+        setCustomerId('');
+        setCustSearch('');
+        setNewCust({ name: '', phone: '', address: '', notes: '' });
+        setOrderType('walkin');
+        setTotalPieces('');
+        setPaymentStatus('unpaid');
+        setPaymentMethod('cash');
+        setDiscount(0);
+        setPrecheckNotes('');
+        setPhotoInfo(null);
+        setCart([]);
+    };
+
+    const selectedCustomer = custMode === 'existing'
+        ? customers.find((c) => Number(c.id) === Number(customerId))
+        : null;
+
+    const filteredCustomers = customers.filter((c) => {
+        const q = custSearch.trim().toLowerCase();
+        if (!q) return true;
+        return (
+            String(c.name || '').toLowerCase().includes(q) ||
+            String(c.phone_wa || '').toLowerCase().includes(q) ||
+            String(c.address || '').toLowerCase().includes(q)
+        );
+    });
+
+    const activeBranch = (state.branches || []).find((b) => b.id === state.active_branch_id);
+
+    const filteredPackages = packages.filter((pkg) => {
+        if (pkgFilter === 'all') return true;
+        if (pkgFilter === 'kiloan') return pkg.unit_type === 'kg';
+        if (pkgFilter === 'satuan') return pkg.unit_type === 'pcs';
+        if (pkgFilter === 'meteran') return pkg.unit_type === 'm2';
+        return true;
+    });
+
+    const addPackageToCart = (pkg) => {
+        setCart((prev) => {
+            const idx = prev.findIndex((i) => Number(i.service_package_id) === Number(pkg.id));
+            if (idx > -1 && pkg.unit_type !== 'm2') {
+                const copy = [...prev];
+                const step = pkg.unit_type === 'pcs' ? 1 : 1;
+                copy[idx] = { ...copy[idx], qty: Number((Number(copy[idx].qty) + step).toFixed(1)) };
+                return copy;
+            }
+            return [
+                ...prev,
+                {
+                    service_package_id: pkg.id,
+                    qty: Number(pkg.min_qty || 1),
+                    length_m: 2,
+                    width_m: 3,
+                    item_notes: '',
+                },
+            ];
+        });
+    };
+
+    const appendCustomPreset = (preset) => {
+        setPrecheckNotes((prev) => {
+            const clean = prev.trim();
+            if (!clean) return preset;
+            if (clean.toLowerCase().includes(preset.toLowerCase())) return clean;
+            return `${clean}; ${preset}`;
+        });
+    };
+
+    const calcLines = cart.map((row) => {
+        const pkg = packages.find((p) => Number(p.id) === Number(row.service_package_id));
+        if (!pkg) return { ...row, pkg: null, rawQty: 0, minQty: 1, billableQty: 0, isBelowMin: false, lineTotal: 0 };
+        const minQty = Math.max(0.1, Number(pkg.min_qty || 1));
+        const rawQty =
+            pkg.unit_type === 'm2'
+                ? Number((Number(row.length_m || 1) * Number(row.width_m || 1)).toFixed(2))
+                : Number(row.qty || 0);
+        const isBelowMin = pkg.unit_type !== 'm2' && rawQty > 0 && rawQty < minQty;
+        const billableQty = pkg.unit_type === 'm2' ? rawQty : Math.max(rawQty, minQty);
+        return {
+            ...row,
+            pkg,
+            rawQty,
+            minQty,
+            billableQty,
+            isBelowMin,
+            lineTotal: Math.round(billableQty * pkg.price),
+        };
+    });
+
+    const totalKg = calcLines.filter((l) => l.pkg?.unit_type === 'kg').reduce((s, l) => s + l.billableQty, 0);
+    const subtotal = calcLines.reduce((s, l) => s + l.lineTotal, 0);
+    const deliveryFee =
+        orderType === 'pickup_delivery'
+            ? totalKg >= (activeBranch?.free_delivery_min_kg || 5) && totalKg > 0
+                ? 0
+                : Number(activeBranch?.delivery_fee_flat || 10000)
+            : 0;
+    const grandTotal = Math.max(0, subtotal + deliveryFee - Number(discount || 0));
+
+    const handlePhotoChange = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const compressed = await compressImageToWebP(file);
+            if (!isDemo && service.presignPhotoUpload) {
+                await service.presignPhotoUpload({ folder: 'temp-operational', filename: file.name });
+            }
+            setPhotoInfo(compressed);
+            notify(`Foto cucian siap (${compressed.sizeKb} KB)`);
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (custMode === 'existing' && !selectedCustomer) {
+            notify('Pilih pelanggan lama terlebih dahulu atau tambah pelanggan baru.', 'error');
+            return;
+        }
+        if (calcLines.length === 0) {
+            notify('Pilih jenis cucian terlebih dahulu.', 'error');
+            return;
+        }
+        if (!(Number(totalPieces) >= 1)) {
+            notify('Hitung dan isi Jumlah Potong cucian terlebih dahulu (wajib, agar tidak ada baju tertukar/hilang).', 'error');
+            return;
+        }
+        setSubmitting(true);
+        try {
+            const res = await service.createOrder({
+                branch_id: state.active_branch_id,
+                customer_id: custMode === 'existing' ? customerId : null,
+                new_customer_name: custMode === 'new' ? newCust.name : null,
+                new_customer_phone: custMode === 'new' ? newCust.phone : null,
+                new_customer_address: custMode === 'new' ? newCust.address : null,
+                new_customer_notes: custMode === 'new' ? newCust.notes : null,
+                order_type: orderType,
+                total_pieces: Number(totalPieces),
+                parfum_choice: parfum,
+                payment_status: orderType === 'b2b' ? 'b2b_billed' : paymentStatus,
+                payment_method: paymentMethod,
+                discount_amount: Number(discount || 0),
+                precheck_condition_notes: precheckNotes,
+                items: calcLines.map((l) => ({
+                    service_package_id: l.service_package_id,
+                    qty: l.rawQty,
+                    length_m: l.pkg?.unit_type === 'm2' ? l.length_m : null,
+                    width_m: l.pkg?.unit_type === 'm2' ? l.width_m : null,
+                    item_notes: l.item_notes || '',
+                })),
+            });
+            notify(res.message);
+            resetForm();
+            await reload();
+            onOpenReceipt(res.order);
+        } catch (err) {
+            notify(err.message, 'error');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    return (
+        <form onSubmit={handleSubmit} className="grid md:grid-cols-12 gap-6 lg:gap-8 text-sm sm:text-base">
+            {/* Kiri: Pelanggan & Jenis Layanan */}
+            <div className="md:col-span-7 space-y-6">
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <label className="font-semibold text-slate-800 text-base lg:text-lg">1. Data Pelanggan</label>
+                        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs sm:text-sm">
+                            <button
+                                type="button"
+                                onClick={() => setCustMode('existing')}
+                                className={`px-3.5 py-1.5 rounded-lg font-medium transition ${
+                                    custMode === 'existing' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600'
+                                }`}
+                            >
+                                Pelanggan Lama
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setCustMode('new')}
+                                className={`px-3.5 py-1.5 rounded-lg font-medium transition ${
+                                    custMode === 'new' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-600'
+                                }`}
+                            >
+                                + Pelanggan Baru
+                            </button>
+                        </div>
+                    </div>
+
+                    {custMode === 'existing' ? (
+                        <div className="space-y-2.5">
+                            <div className="relative">
+                                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    placeholder="Cari nama, nomor WA, atau alamat pelanggan..."
+                                    value={custSearch}
+                                    onFocus={() => setCustDropdownOpen(true)}
+                                    onChange={(e) => {
+                                        setCustSearch(e.target.value);
+                                        setCustDropdownOpen(true);
+                                    }}
+                                    onBlur={() => setTimeout(() => setCustDropdownOpen(false), 150)}
+                                    className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-300 bg-white font-medium text-slate-800 text-sm sm:text-base outline-none focus:border-blue-500"
+                                />
+                                {custSearch && (
+                                    <button
+                                        type="button"
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            setCustSearch('');
+                                            setCustDropdownOpen(true);
+                                        }}
+                                        aria-label="Hapus pencarian pelanggan"
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                )}
+
+                                {custDropdownOpen && (
+                                    <div className="absolute z-30 mt-1.5 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-300 bg-white shadow-lg divide-y divide-slate-100">
+                                        {filteredCustomers.length > 0 ? (
+                                            filteredCustomers.map((c) => {
+                                                const isSelected = Number(c.id) === Number(customerId);
+                                                return (
+                                                    <button
+                                                        key={c.id}
+                                                        type="button"
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            setCustomerId(c.id);
+                                                            setCustSearch('');
+                                                            setCustDropdownOpen(false);
+                                                        }}
+                                                        className={`w-full px-4 py-2.5 text-left hover:bg-blue-50/70 transition flex items-center justify-between gap-2 ${
+                                                            isSelected ? 'bg-blue-50/70' : ''
+                                                        }`}
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <div className="font-semibold text-slate-900 text-sm truncate">
+                                                                {c.name}{' '}
+                                                                <span className="font-normal text-slate-500">({c.phone_wa})</span>
+                                                            </div>
+                                                            {c.address && (
+                                                                <div className="text-xs text-slate-500 truncate">{c.address}</div>
+                                                            )}
+                                                        </div>
+                                                        <div className="flex items-center gap-2 shrink-0">
+                                                            {Number(c.deposit_balance_rp || 0) > 0 && (
+                                                                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+                                                                    Saldo {formatRp(c.deposit_balance_rp)}
+                                                                </span>
+                                                            )}
+                                                            {isSelected && <Check className="w-4 h-4 text-blue-700" />}
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })
+                                        ) : (
+                                            <div className="p-4 text-center space-y-2">
+                                                <div className="text-xs sm:text-sm text-slate-500">
+                                                    Pelanggan tidak ditemukan.
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        const q = custSearch.trim();
+                                                        const isPhone = /^[\d+\-\s]{5,}$/.test(q);
+                                                        setCustMode('new');
+                                                        setNewCust((prev) => ({
+                                                            ...prev,
+                                                            name: isPhone ? '' : q,
+                                                            phone: isPhone ? q : '',
+                                                        }));
+                                                        setCustSearch('');
+                                                        setCustDropdownOpen(false);
+                                                    }}
+                                                    className="px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition"
+                                                >
+                                                    + Daftarkan &ldquo;{custSearch.trim()}&rdquo; sebagai Pelanggan Baru
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {selectedCustomer && (
+                                <div className="bg-blue-50/60 border border-blue-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                                    <div>
+                                        <span className="text-slate-500 mr-1.5">Terpilih:</span>
+                                        <span className="font-semibold text-slate-900">{selectedCustomer.name}</span>
+                                        <span className="text-slate-600 ml-1.5">({selectedCustomer.phone_wa})</span>
+                                        {selectedCustomer.address && (
+                                            <span className="text-slate-500 block sm:inline sm:ml-2">
+                                                • {selectedCustomer.address}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {Number(selectedCustomer.deposit_balance_rp || 0) > 0 && (
+                                        <span className="px-2.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-xs">
+                                            Saldo {formatRp(selectedCustomer.deposit_balance_rp)}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+
+                            {selectedCustomer?.permanent_notes && (
+                                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-2.5 text-xs sm:text-sm">
+                                    <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+                                    <span>{selectedCustomer.permanent_notes}</span>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="grid sm:grid-cols-2 gap-3">
+                            <input
+                                required
+                                placeholder="Nama Pelanggan *"
+                                value={newCust.name}
+                                onChange={(e) => setNewCust({ ...newCust, name: e.target.value })}
+                                className="px-4 py-3 rounded-xl border border-slate-300 outline-none focus:border-blue-500"
+                            />
+                            <input
+                                required
+                                placeholder="Nomor WhatsApp *"
+                                value={newCust.phone}
+                                onChange={(e) => setNewCust({ ...newCust, phone: e.target.value })}
+                                className="px-4 py-3 rounded-xl border border-slate-300 outline-none focus:border-blue-500"
+                            />
+                            <input
+                                placeholder="Alamat (opsional)"
+                                value={newCust.address}
+                                onChange={(e) => setNewCust({ ...newCust, address: e.target.value })}
+                                className="px-4 py-3 rounded-xl border border-slate-300 outline-none focus:border-blue-500"
+                            />
+                            <input
+                                placeholder="Catatan parfum / alergi"
+                                value={newCust.notes}
+                                onChange={(e) => setNewCust({ ...newCust, notes: e.target.value })}
+                                className="px-4 py-3 rounded-xl border border-slate-300 outline-none focus:border-blue-500"
+                            />
+                        </div>
+                    )}
+                </div>
+
+                <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <label className="font-semibold text-slate-800 text-base lg:text-lg block">2. Pilih Paket Layanan</label>
+                            {isOwner && onOpenWindow && (
+                                <button
+                                    type="button"
+                                    onClick={() => onOpenWindow('branches', 'packages')}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition"
+                                >
+                                    <Settings2 className="w-3.5 h-3.5" />
+                                    <span>Kelola Paket</span>
+                                </button>
+                            )}
+                        </div>
+                        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs sm:text-sm">
+                            {[
+                                { k: 'all', l: 'Semua' },
+                                { k: 'kiloan', l: 'Kiloan (Kg)' },
+                                { k: 'satuan', l: 'Satuan (Pcs)' },
+                                { k: 'meteran', l: 'Meteran (m²)' },
+                            ].map((f) => (
+                                <button
+                                    key={f.k}
+                                    type="button"
+                                    onClick={() => setPkgFilter(f.k)}
+                                    className={`px-3 py-1 rounded-lg font-medium transition ${
+                                        pkgFilter === f.k ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'
+                                    }`}
+                                >
+                                    {f.l}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-3">
+                        {filteredPackages.map((pkg) => (
+                            <button
+                                key={pkg.id}
+                                type="button"
+                                onClick={() => addPackageToCart(pkg)}
+                                className="p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/30 text-left transition flex items-center justify-between gap-3 group"
+                            >
+                                <div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-semibold text-slate-800 text-sm sm:text-base">{pkg.name}</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                        <span className="text-blue-600 font-semibold text-xs sm:text-sm">
+                                            {formatRp(pkg.price)} / {pkg.unit_type.toUpperCase()}
+                                        </span>
+                                        {Number(pkg.min_qty) > 1 && (
+                                            <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                                                Min. {pkg.min_qty} {pkg.unit_type.toUpperCase()}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 text-slate-600 flex items-center justify-center transition shrink-0">
+                                    <Plus className="w-5 h-5" />
+                                </div>
+                            </button>
+                        ))}
+                    </div>
+
+                    {filteredPackages.length === 0 && (
+                        <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-slate-600">
+                            <span>Belum ada paket layanan untuk kategori ini.</span>
+                            {isOwner && onOpenWindow && (
+                                <button
+                                    type="button"
+                                    onClick={() => onOpenWindow('branches', 'packages')}
+                                    className="px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold transition"
+                                >
+                                    + Buat Paket Baru
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* Opsi Tambahan Lipat */}
+                <div>
+                    <button
+                        type="button"
+                        onClick={() => setShowExtra(!showExtra)}
+                        className="w-full py-2.5 px-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 font-medium text-xs sm:text-sm flex items-center justify-between transition"
+                    >
+                        <span>Pengaturan Tambahan (Antar-Jemput, Foto, Diskon)</span>
+                        <ChevronDown className={`w-4 h-4 transition ${showExtra ? 'rotate-180' : ''}`} />
+                    </button>
+
+                    {showExtra && (
+                        <div className="mt-2.5 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs sm:text-sm">
+                            <div className="grid sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label className="block font-medium text-slate-600 mb-1">Pengambilan</label>
+                                    <select
+                                        value={orderType}
+                                        onChange={(e) => setOrderType(e.target.value)}
+                                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                                    >
+                                        <option value="walkin">Diambil di Toko</option>
+                                        <option value="pickup_delivery">Antar-Jemput Kurir</option>
+                                        <option value="b2b">Tagihan Bulanan (Kos/Hotel)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block font-medium text-slate-600 mb-1">Potongan Diskon (Rp)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={discount}
+                                        onChange={(e) => setDiscount(e.target.value)}
+                                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                                    />
+                                </div>
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <span className="text-slate-600">
+                                    {photoInfo ? `Foto tersimpan (${photoInfo.sizeKb} KB)` : 'Foto bukti pakaian masuk (opsional)'}
+                                </span>
+                                <label className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium cursor-pointer">
+                                    Upload Foto
+                                    <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+                                </label>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Kanan: Ringkasan Nota */}
+            <div className="md:col-span-5">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div className="font-semibold text-slate-800 text-base lg:text-lg">3. Ringkasan Nota</div>
+
+                    <div className="space-y-3">
+                        {calcLines.map((row, idx) => (
+                            <div key={idx} className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div>
+                                        <span className="font-medium text-slate-800 text-sm sm:text-base">{row.pkg?.name}</span>
+                                        {row.minQty > 1 && row.pkg?.unit_type !== 'm2' && (
+                                            <span className="ml-2 text-xs text-slate-500">
+                                                (Min. {row.minQty} {row.pkg?.unit_type})
+                                            </span>
+                                        )}
+                                    </div>
+                                    {calcLines.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setCart(cart.filter((_, i) => i !== idx))}
+                                            className="text-slate-400 hover:text-red-600"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {row.pkg?.unit_type === 'm2' ? (
+                                    <div className="flex items-center justify-between text-sm">
+                                        <div className="flex items-center gap-1.5">
+                                            <input
+                                                type="number"
+                                                step="0.1"
+                                                min="0.5"
+                                                value={row.length_m}
+                                                onChange={(e) => {
+                                                    const copy = [...cart];
+                                                    copy[idx].length_m = e.target.value;
+                                                    setCart(copy);
+                                                }}
+                                                className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-center font-semibold"
+                                            />
+                                            <span>m ×</span>
+                                            <input
+                                                type="number"
+                                                step="0.1"
+                                                min="0.5"
+                                                value={row.width_m}
+                                                onChange={(e) => {
+                                                    const copy = [...cart];
+                                                    copy[idx].width_m = e.target.value;
+                                                    setCart(copy);
+                                                }}
+                                                className="w-16 px-2.5 py-1.5 rounded-lg border border-slate-300 text-center font-semibold"
+                                            />
+                                            <span>m</span>
+                                        </div>
+                                        <span className="font-semibold text-slate-800 text-base">{formatRp(row.lineTotal)}</span>
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const step = row.pkg?.unit_type === 'pcs' ? 1 : 0.5;
+                                                    const minInput = row.pkg?.unit_type === 'pcs' ? 1 : 0.5;
+                                                    const copy = [...cart];
+                                                    copy[idx].qty = Math.max(minInput, Number((Number(copy[idx].qty) - step).toFixed(1)));
+                                                    setCart(copy);
+                                                }}
+                                                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                                            >
+                                                <Minus className="w-4 h-4" />
+                                            </button>
+                                            <input
+                                                type="number"
+                                                step={row.pkg?.unit_type === 'pcs' ? '1' : '0.1'}
+                                                min={row.pkg?.unit_type === 'pcs' ? '1' : '0.1'}
+                                                value={row.qty}
+                                                onChange={(e) => {
+                                                    const copy = [...cart];
+                                                    copy[idx].qty = e.target.value;
+                                                    setCart(copy);
+                                                }}
+                                                className="w-18 py-1.5 rounded-lg border border-slate-300 text-center font-semibold text-base"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const step = row.pkg?.unit_type === 'pcs' ? 1 : 0.5;
+                                                    const copy = [...cart];
+                                                    copy[idx].qty = Number((Number(copy[idx].qty) + step).toFixed(1));
+                                                    setCart(copy);
+                                                }}
+                                                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                                            >
+                                                <Plus className="w-4 h-4" />
+                                            </button>
+                                            <span className="text-xs sm:text-sm text-slate-500 uppercase">{row.pkg?.unit_type}</span>
+                                        </div>
+                                        <span className="font-semibold text-slate-800 text-base">{formatRp(row.lineTotal)}</span>
+                                    </div>
+                                )}
+
+                                {row.isBelowMin && (
+                                    <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+                                        Berat aktual {row.rawQty} {row.pkg?.unit_type} &lt; min. {row.minQty} {row.pkg?.unit_type}, ditagih{' '}
+                                        <strong>
+                                            {row.minQty} {row.pkg?.unit_type}
+                                        </strong>
+                                    </div>
+                                )}
+
+                                <input
+                                    placeholder="Catatan item (opsional, mis: noda kerah / lipat rapi)"
+                                    value={row.item_notes || ''}
+                                    onChange={(e) => {
+                                        const copy = [...cart];
+                                        copy[idx] = { ...copy[idx], item_notes: e.target.value };
+                                        setCart(copy);
+                                    }}
+                                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50/70 text-xs text-slate-700 outline-none focus:border-blue-500"
+                                />
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                            <label className="block font-medium text-slate-600 mb-1">Jumlah Potong (Pcs)</label>
+                            <input
+                                type="number"
+                                min="1"
+                                required
+                                value={totalPieces}
+                                onChange={(e) => setTotalPieces(e.target.value)}
+                                placeholder="Hitung dulu"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
+                            />
+                        </div>
+                        <div>
+                            <div className="flex items-center justify-between mb-1">
+                                <label className="block font-medium text-slate-600">Parfum</label>
+                                {isOwner && onOpenWindow && (
+                                    <button
+                                        type="button"
+                                        onClick={() => onOpenWindow('branches', 'profile')}
+                                        className="text-xs font-semibold text-blue-700 hover:underline"
+                                    >
+                                        Atur
+                                    </button>
+                                )}
+                            </div>
+                            {(() => {
+                                const baseOptions = state.tenant?.parfum_options?.length
+                                    ? state.tenant.parfum_options
+                                    : ['Sakura Fresh', 'Sakura Lembut', 'Akasia Strong', 'Downy Mistik', 'Tanpa Parfum'];
+                                const options = parfum && !baseOptions.includes(parfum) ? [...baseOptions, parfum] : baseOptions;
+                                return (
+                                    <select
+                                        value={parfum}
+                                        onChange={(e) => setParfum(e.target.value)}
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-medium"
+                                    >
+                                        {options.map((opt) => (
+                                            <option key={opt} value={opt}>{opt}</option>
+                                        ))}
+                                    </select>
+                                );
+                            })()}
+                        </div>
+                    </div>
+
+                    {/* Custom Catatan Nota selalu terlihat + Preset Klik Cepat */}
+                    <div className="space-y-2">
+                        <label className="block text-sm font-medium text-slate-600">Catatan Khusus Nota (Custom)</label>
+                        <textarea
+                            rows="2"
+                            placeholder="Misal: Pisah baju putih, kemeja jangan terlalu panas, ada noda tinta..."
+                            value={precheckNotes}
+                            onChange={(e) => setPrecheckNotes(e.target.value)}
+                            className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm outline-none focus:border-blue-500"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                            {CUSTOM_NOTE_PRESETS.map((pr) => (
+                                <button
+                                    key={pr}
+                                    type="button"
+                                    onClick={() => appendCustomPreset(pr)}
+                                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 text-[11px] font-medium text-slate-600 transition"
+                                >
+                                    + {pr}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-200 flex items-baseline justify-between">
+                        <span className="font-medium text-slate-600 text-base">Total Tagihan</span>
+                        <span className="text-2xl lg:text-3xl font-bold text-blue-600">{formatRp(grandTotal)}</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 text-sm">
+                        <button
+                            type="button"
+                            onClick={() => setPaymentStatus('unpaid')}
+                            className={`py-3 rounded-xl font-semibold border transition ${
+                                paymentStatus === 'unpaid'
+                                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                    : 'bg-white text-slate-600 border-slate-200'
+                            }`}
+                        >
+                            Bayar Saat Ambil
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPaymentStatus('paid')}
+                            className={`py-3 rounded-xl font-semibold border transition ${
+                                paymentStatus === 'paid'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                    : 'bg-white text-slate-600 border-slate-200'
+                            }`}
+                        >
+                            Bayar Sekarang
+                        </button>
+                    </div>
+
+                    {paymentStatus === 'paid' && (
+                        <select
+                            value={paymentMethod}
+                            onChange={(e) => setPaymentMethod(e.target.value)}
+                            className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white font-medium text-sm sm:text-base"
+                        >
+                            <option value="cash">Tunai</option>
+                            <option value="qris_toko">QRIS Toko</option>
+                            <option value="transfer">Transfer Bank</option>
+                            <option value="deposit_rp">Potong Saldo Member</option>
+                        </select>
+                    )}
+
+                    <button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-base shadow-2xs transition"
+                    >
+                        {submitting ? 'Menyimpan...' : 'Simpan & Cetak Nota'}
+                    </button>
+                </div>
+            </div>
+        </form>
+    );
+}
+
+const COMPLAINT_STATUS_LABELS = {
+    open: { label: 'Baru Dilaporkan', badge: 'bg-red-50 text-red-700 border-red-200' },
+    investigating: { label: 'Sedang Dicari', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
+    found: { label: 'Barang Ketemu', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    compensated: { label: 'Ganti Rugi Selesai', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
+    closed: { label: 'Ditutup', badge: 'bg-slate-100 text-slate-700 border-slate-300' },
+};
+
+const COMPLAINT_TYPE_LABELS = {
+    missing_item: 'Baju / Barang Hilang',
+    damaged: 'Rusak / Luntur',
+    wrong_item: 'Tertukar Pelanggan Lain',
+    late: 'Terlambat Selesai',
+    other: 'Komplain Lainnya',
+};
+
+export function PickupPayWindow({ state, service, notify, reload, onOpenReceipt, initialTab }) {
+    const [viewTab, setViewTab] = useState(initialTab || 'orders');
+    const [query, setQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [voidTarget, setVoidTarget] = useState(null);
+    const [ownerPin, setOwnerPin] = useState('');
+    const [voidReason, setVoidReason] = useState('');
+    const [payMethod, setPayMethod] = useState('cash');
+
+    const [complaintOrder, setComplaintOrder] = useState(null);
+    const [complaintForm, setComplaintForm] = useState({
+        type: 'missing_item',
+        missing_item_desc: '',
+        missing_qty: 1,
+        description: '',
+    });
+
+    const [resolveTarget, setResolveTarget] = useState(null);
+    const [resolveForm, setResolveForm] = useState({
+        status: 'compensated',
+        compensation_amount: 25000,
+        resolution_notes: '',
+        record_as_expense: true,
+        paid_from_drawer: false,
+    });
+
+    React.useEffect(() => {
+        if (initialTab) {
+            setViewTab(initialTab);
+        }
+    }, [initialTab]);
+
+    const activeOrders = (state.orders || []).filter((o) => o.process_status !== 'voided');
+    const readyCount = activeOrders.filter((o) => o.process_status === 'ready').length;
+    const unpaidCount = activeOrders.filter((o) => o.payment_status === 'unpaid').length;
+    const complaints = state.complaints || [];
+    const openComplaints = complaints.filter((c) => ['open', 'investigating'].includes(c.status));
+
+    const orders = activeOrders.filter((o) => {
+        if (statusFilter === 'ready' && o.process_status !== 'ready') return false;
+        if (statusFilter === 'unpaid' && o.payment_status !== 'unpaid') return false;
+        if (!query.trim()) return true;
+        const q = query.toLowerCase();
+        return (
+            o.invoice_code?.toLowerCase().includes(q) ||
+            o.customer?.name?.toLowerCase().includes(q) ||
+            o.customer?.phone_wa?.toLowerCase().includes(q) ||
+            o.rack_location?.toLowerCase().includes(q)
+        );
+    });
+
+    const handlePayPickup = async (order, markPickedUp) => {
+        const methodLabel = { cash: 'Tunai', qris_toko: 'QRIS Toko', transfer: 'Transfer Bank', deposit_rp: 'Potong Saldo Deposit' }[payMethod] || payMethod;
+        const name = order.customer?.name || 'pelanggan';
+        const willPay = order.payment_status === 'unpaid' || (order.payment_status === 'b2b_billed' && !markPickedUp);
+        const question = [
+            willPay ? `Terima pembayaran ${formatRp(order.total_amount)} via ${methodLabel} untuk nota ${order.invoice_code} (${name})?` : null,
+            markPickedUp ? `Serahkan ${order.total_pieces} potong cucian nota ${order.invoice_code} ke ${name}?` : null,
+        ]
+            .filter(Boolean)
+            .join('\n');
+        if (!window.confirm(question)) return;
+        try {
+            const res = await service.payOrder(order.id, {
+                payment_method: payMethod,
+                mark_picked_up: markPickedUp,
+            });
+            notify(res.message);
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const handleVoid = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await service.voidOrder(voidTarget.id, {
+                owner_pin: ownerPin,
+                reason: voidReason,
+            });
+            notify(res.message);
+            setVoidTarget(null);
+            setOwnerPin('');
+            setVoidReason('');
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+            await reload();
+        }
+    };
+
+    const handleOpenComplaint = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await service.storeComplaint(complaintOrder.id, complaintForm);
+            notify(res.message);
+            setComplaintOrder(null);
+            setComplaintForm({ type: 'missing_item', missing_item_desc: '', missing_qty: 1, description: '' });
+            setViewTab('complaints');
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const handleQuickComplaintStatus = async (comp, status, notes = '') => {
+        try {
+            const res = await service.resolveComplaint(comp.id, {
+                status,
+                resolution_notes: notes,
+                compensation_amount: 0,
+                record_as_expense: false,
+            });
+            notify(res.message);
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const handleSubmitResolve = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await service.resolveComplaint(resolveTarget.id, resolveForm);
+            notify(res.message);
+            setResolveTarget(null);
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    return (
+        <div className="space-y-5 text-sm sm:text-base">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
+                <div className="inline-flex rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm">
+                    <button
+                        type="button"
+                        onClick={() => setViewTab('orders')}
+                        className={`px-4 py-2 rounded-lg font-medium transition ${
+                            viewTab === 'orders' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'
+                        }`}
+                    >
+                        Daftar Nota & Pengambilan ({activeOrders.length})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setViewTab('complaints')}
+                        className={`px-4 py-2 rounded-lg font-medium transition flex items-center gap-2 ${
+                            viewTab === 'complaints' ? 'bg-white text-rose-700 shadow-2xs font-semibold' : 'text-slate-600'
+                        }`}
+                    >
+                        <span>Komplain & Baju Hilang</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${openComplaints.length > 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                            {openComplaints.length}
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            {viewTab === 'orders' ? (
+                <>
+                    <div className="grid grid-cols-3 gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter('all')}
+                            className={`p-4 rounded-xl border text-left transition ${
+                                statusFilter === 'all' ? 'bg-blue-50 border-blue-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                            }`}
+                        >
+                            <div className="text-xs text-slate-500 font-medium">Total Nota Aktif</div>
+                            <div className="text-xl lg:text-2xl font-bold text-slate-900 mt-1 tabular-nums">{activeOrders.length} Nota</div>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter('ready')}
+                            className={`p-4 rounded-xl border text-left transition ${
+                                statusFilter === 'ready' ? 'bg-blue-50 border-blue-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                            }`}
+                        >
+                            <div className="text-xs text-slate-500 font-medium">Siap Diambil di Rak</div>
+                            <div className="text-xl lg:text-2xl font-bold text-blue-700 mt-1 tabular-nums">{readyCount} Nota</div>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter('unpaid')}
+                            className={`p-4 rounded-xl border text-left transition ${
+                                statusFilter === 'unpaid' ? 'bg-amber-50 border-amber-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                            }`}
+                        >
+                            <div className="text-xs text-slate-500 font-medium">Menunggu Pembayaran</div>
+                            <div className="text-xl lg:text-2xl font-bold text-amber-700 mt-1 tabular-nums">{unpaidCount} Nota</div>
+                        </button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3 items-center justify-between">
+                        <div className="relative flex-1 min-w-[240px]">
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                            <input
+                                placeholder="Cari nama pelanggan, nomor nota, atau rak..."
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 outline-none focus:border-blue-600 text-sm sm:text-base"
+                            />
+                        </div>
+                        <select
+                            value={payMethod}
+                            onChange={(e) => setPayMethod(e.target.value)}
+                            className="px-4 py-3 rounded-xl border border-slate-300 bg-white font-semibold text-sm sm:text-base"
+                        >
+                            <option value="cash">Bayar: Tunai</option>
+                            <option value="qris_toko">Bayar: QRIS Toko</option>
+                            <option value="transfer">Bayar: Transfer</option>
+                            <option value="deposit_rp">Bayar: Saldo Member</option>
+                        </select>
+                    </div>
+
+                    {voidTarget && (
+                        <form onSubmit={handleVoid} className="bg-red-50/70 border border-red-200 rounded-xl p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2 text-red-800 font-semibold text-sm">
+                                    <ShieldAlert className="w-4 h-4" />
+                                    Otorisasi PIN Pemilik untuk membatalkan {voidTarget.invoice_code}
+                                </div>
+                                <button type="button" onClick={() => setVoidTarget(null)} className="text-sm text-red-600 font-medium">
+                                    Tutup
+                                </button>
+                            </div>
+                            <div className="grid sm:grid-cols-3 gap-3 text-sm">
+                                <input
+                                    type="password"
+                                    required
+                                    placeholder="PIN Pemilik (1234)"
+                                    value={ownerPin}
+                                    onChange={(e) => setOwnerPin(e.target.value)}
+                                    className="px-3.5 py-2.5 rounded-lg border border-red-300 bg-white"
+                                />
+                                <input
+                                    required
+                                    placeholder="Alasan pembatalan..."
+                                    value={voidReason}
+                                    onChange={(e) => setVoidReason(e.target.value)}
+                                    className="sm:col-span-2 px-3.5 py-2.5 rounded-lg border border-red-300 bg-white"
+                                />
+                            </div>
+                            <button type="submit" className="px-4 py-2.5 rounded-lg bg-red-600 text-white font-semibold text-sm">
+                                Konfirmasi Batalkan
+                            </button>
+                        </form>
+                    )}
+
+                    {complaintOrder && (
+                        <form onSubmit={handleOpenComplaint} className="bg-rose-50/80 border border-rose-300 rounded-xl p-5 space-y-3.5">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2 text-rose-900 font-semibold text-sm sm:text-base">
+                                    <MessageSquareWarning className="w-5 h-5 text-rose-600" />
+                                    Laporkan Komplain atau Baju Hilang, {complaintOrder.invoice_code} ({complaintOrder.customer?.name})
+                                </div>
+                                <button type="button" onClick={() => setComplaintOrder(null)} className="text-sm text-rose-700 font-medium">
+                                    Tutup
+                                </button>
+                            </div>
+                            <div className="grid sm:grid-cols-3 gap-3 text-sm">
+                                <select
+                                    value={complaintForm.type}
+                                    onChange={(e) => setComplaintForm({ ...complaintForm, type: e.target.value })}
+                                    className="px-3.5 py-2.5 rounded-lg border border-rose-300 bg-white font-medium"
+                                >
+                                    <option value="missing_item">Baju / Barang Hilang</option>
+                                    <option value="damaged">Barang Rusak / Luntur</option>
+                                    <option value="wrong_item">Tertukar Pelanggan Lain</option>
+                                    <option value="late">Terlambat Selesai</option>
+                                    <option value="other">Komplain Lainnya</option>
+                                </select>
+                                <input
+                                    placeholder="Item hilang/rusak (mis: 1 kemeja biru)"
+                                    value={complaintForm.missing_item_desc}
+                                    onChange={(e) => setComplaintForm({ ...complaintForm, missing_item_desc: e.target.value })}
+                                    className="px-3.5 py-2.5 rounded-lg border border-rose-300 bg-white"
+                                />
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="100"
+                                    placeholder="Qty item"
+                                    value={complaintForm.missing_qty}
+                                    onChange={(e) => setComplaintForm({ ...complaintForm, missing_qty: Number(e.target.value) })}
+                                    className="px-3.5 py-2.5 rounded-lg border border-rose-300 bg-white"
+                                />
+                            </div>
+                            <textarea
+                                required
+                                rows="2"
+                                placeholder="Kronologi / detail komplain pelanggan..."
+                                value={complaintForm.description}
+                                onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })}
+                                className="w-full px-3.5 py-2.5 rounded-lg border border-rose-300 bg-white text-sm"
+                            />
+                            <button type="submit" className="px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm">
+                                Simpan Laporan Komplain
+                            </button>
+                        </form>
+                    )}
+
+                    <div className="space-y-3">
+                        {orders.map((o) => {
+                            const dueInfo = getDueInfo(o);
+                            const openOrderComp = (o.complaints || []).find((c) => ['open', 'investigating'].includes(c.status));
+                            return (
+                                <div key={o.id} className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3">
+                                    <div className="space-y-1.5">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-semibold text-slate-900 text-base lg:text-lg">{o.customer?.name}</span>
+                                            <span className="text-xs sm:text-sm font-mono text-slate-500">({o.invoice_code})</span>
+                                            {o.rack_location && (
+                                                <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-xs sm:text-sm">
+                                                    {o.rack_location}
+                                                </span>
+                                            )}
+                                            {dueInfo && (
+                                                <span
+                                                    className={`px-2.5 py-0.5 rounded-md font-semibold text-xs border ${
+                                                        dueInfo.state === 'overdue'
+                                                            ? 'bg-red-50 text-red-700 border-red-300'
+                                                            : dueInfo.state === 'soon'
+                                                              ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                                                    }`}
+                                                >
+                                                    {dueInfo.badgeText}
+                                                </span>
+                                            )}
+                                            {openOrderComp && (
+                                                <span className="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-300 font-semibold text-xs">
+                                                    Komplain: {openOrderComp.missing_item_desc || COMPLAINT_TYPE_LABELS[openOrderComp.type]}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="text-xs sm:text-sm text-slate-600">
+                                            {o.total_pieces} Potong, <strong className="text-slate-900">{formatRp(o.total_amount)}</strong>, {' '}
+                                            <span className={o.payment_status === 'paid' ? 'text-emerald-600 font-semibold' : 'text-amber-700 font-semibold'}>
+                                                {o.payment_status === 'paid' ? 'Lunas' : o.payment_status === 'b2b_billed' ? 'Tagihan B2B' : 'Belum Bayar'}
+                                            </span>
+                                        </div>
+                                        {(o.precheck_condition_notes || (o.items || []).some((it) => it.item_notes)) && (
+                                            <div className="text-xs text-amber-900 bg-amber-50/80 border border-amber-200/80 rounded-lg px-2.5 py-1 inline-block">
+                                                Catatan: {o.precheck_condition_notes}
+                                                {(o.items || [])
+                                                    .filter((it) => it.item_notes)
+                                                    .map((it) => `, ${it.package_name}: ${it.item_notes}`)
+                                                    .join('')}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                                        <button
+                                            onClick={() => onOpenReceipt(o)}
+                                            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold flex items-center gap-1.5"
+                                        >
+                                            <Printer className="w-4 h-4" /> Nota
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                setComplaintOrder(o);
+                                                setComplaintForm({ type: 'missing_item', missing_item_desc: '', missing_qty: 1, description: '' });
+                                            }}
+                                            className="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold flex items-center gap-1.5"
+                                        >
+                                            <MessageSquareWarning className="w-4 h-4" /> Komplain / Hilang
+                                        </button>
+                                        {o.payment_status === 'unpaid' && o.process_status !== 'ready' && (
+                                            <button
+                                                onClick={() => handlePayPickup(o, false)}
+                                                className="px-4 py-2.5 rounded-xl bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 font-semibold"
+                                            >
+                                                Lunasi Dulu
+                                            </button>
+                                        )}
+                                        {o.process_status === 'ready' ? (
+                                            <button
+                                                onClick={() => handlePayPickup(o, true)}
+                                                className="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold"
+                                            >
+                                                {o.payment_status === 'unpaid' ? 'Bayar & Serahkan' : 'Serahkan'}
+                                            </button>
+                                        ) : (
+                                            o.process_status !== 'completed' && (
+                                                <span className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 font-medium">Belum siap diambil</span>
+                                            )
+                                        )}
+                                        <button
+                                            onClick={() => setVoidTarget(o)}
+                                            className="px-3 py-2.5 rounded-xl text-slate-500 hover:text-red-600 font-semibold"
+                                        >
+                                            Batal
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </>
+            ) : (
+                <div className="space-y-4">
+                    {resolveTarget && (
+                        <form onSubmit={handleSubmitResolve} className="bg-blue-50/70 border border-blue-200 rounded-xl p-5 space-y-3.5">
+                            <div className="flex items-center justify-between">
+                                <span className="font-semibold text-slate-900">
+                                    Selesaikan Komplain, {resolveTarget.order?.invoice_code} ({resolveTarget.missing_item_desc || COMPLAINT_TYPE_LABELS[resolveTarget.type]})
+                                </span>
+                                <button type="button" onClick={() => setResolveTarget(null)} className="text-sm text-slate-600">
+                                    Tutup
+                                </button>
+                            </div>
+                            <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-600 mb-1">Status Akhir</label>
+                                    <select
+                                        value={resolveForm.status}
+                                        onChange={(e) => setResolveForm({ ...resolveForm, status: e.target.value })}
+                                        className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white font-medium"
+                                    >
+                                        <option value="compensated">Selesai dengan Ganti Rugi</option>
+                                        <option value="found">Barang Ketemu</option>
+                                        <option value="closed">Tutup Tanpa Ganti Rugi</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-600 mb-1">Nominal Ganti Rugi (Rp)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={resolveForm.compensation_amount}
+                                        onChange={(e) => setResolveForm({ ...resolveForm, compensation_amount: Number(e.target.value) })}
+                                        className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white font-semibold"
+                                    />
+                                </div>
+                            </div>
+                            <input
+                                placeholder="Catatan penyelesaian (mis: ganti rugi transfer / barang sudah dikirim ulang)"
+                                value={resolveForm.resolution_notes}
+                                onChange={(e) => setResolveForm({ ...resolveForm, resolution_notes: e.target.value })}
+                                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm"
+                            />
+                            <div className="flex flex-wrap gap-4 text-xs sm:text-sm text-slate-700">
+                                <label className="flex items-center gap-2 font-medium">
+                                    <input
+                                        type="checkbox"
+                                        checked={resolveForm.record_as_expense}
+                                        onChange={(e) => setResolveForm({ ...resolveForm, record_as_expense: e.target.checked })}
+                                    />
+                                    Catat otomatis ke Biaya Operasional (Ganti Rugi)
+                                </label>
+                                {resolveForm.record_as_expense && (
+                                    <label className="flex items-center gap-2 font-medium">
+                                        <input
+                                            type="checkbox"
+                                            checked={resolveForm.paid_from_drawer}
+                                            onChange={(e) => setResolveForm({ ...resolveForm, paid_from_drawer: e.target.checked })}
+                                        />
+                                        Uang diambil dari Laci Kasir
+                                    </label>
+                                )}
+                            </div>
+                            <button type="submit" className="px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">
+                                Simpan Penyelesaian
+                            </button>
+                        </form>
+                    )}
+
+                    {complaints.length === 0 ? (
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-10 text-center text-slate-500">
+                            Belum ada laporan komplain atau baju hilang pada cabang ini.
+                        </div>
+                    ) : (
+                        <div className="space-y-3">
+                            {complaints.map((c) => {
+                                const stMeta = COMPLAINT_STATUS_LABELS[c.status] || COMPLAINT_STATUS_LABELS.open;
+                                const isActiveComp = ['open', 'investigating'].includes(c.status);
+                                return (
+                                    <div key={c.id} className={`border rounded-xl p-4 lg:p-5 space-y-3 ${isActiveComp ? 'bg-rose-50/40 border-rose-200' : 'bg-slate-50 border-slate-200'}`}>
+                                        <div className="flex flex-wrap items-start justify-between gap-3">
+                                            <div className="space-y-1">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className={`px-2.5 py-0.5 rounded-md text-xs font-semibold border ${stMeta.badge}`}>
+                                                        {stMeta.label}
+                                                    </span>
+                                                    <span className="font-bold text-slate-900 text-base">
+                                                        {c.order?.invoice_code}, {c.order?.customer?.name || 'Pelanggan'}
+                                                    </span>
+                                                    <span className="text-xs px-2 py-0.5 rounded bg-white border border-slate-200 font-medium text-slate-600">
+                                                        {COMPLAINT_TYPE_LABELS[c.type] || c.type}
+                                                    </span>
+                                                </div>
+                                                {c.missing_item_desc && (
+                                                    <div className="text-sm font-semibold text-rose-800">
+                                                        Item: {c.missing_item_desc} ({c.missing_qty} pcs)
+                                                    </div>
+                                                )}
+                                                <div className="text-sm text-slate-700">{c.description}</div>
+                                                <div className="text-xs text-slate-500">
+                                                    Dilaporkan oleh {c.reported_by_name}
+                                                    {c.compensation_amount > 0 ? `Ganti Rugi: ${formatRp(c.compensation_amount)}` : ''}
+                                                    {c.resolution_notes ? `Penyelesaian: ${c.resolution_notes}` : ''}
+                                                </div>
+                                            </div>
+
+                                            {isActiveComp && (
+                                                <div className="flex flex-wrap gap-2 text-xs sm:text-sm">
+                                                    {c.status === 'open' && (
+                                                        <button
+                                                            onClick={() => handleQuickComplaintStatus(c, 'investigating', 'Sedang ditelusuri tim rak & produksi')}
+                                                            className="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold"
+                                                        >
+                                                            Tandai Sedang Dicari
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        onClick={() => handleQuickComplaintStatus(c, 'found', 'Item berhasil ditemukan dan disiapkan')}
+                                                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                                                    >
+                                                        Barang Ketemu!
+                                                    </button>
+                                                    <button
+                                                        onClick={() => {
+                                                            setResolveTarget(c);
+                                                            setResolveForm({
+                                                                status: 'compensated',
+                                                                compensation_amount: 25000,
+                                                                resolution_notes: '',
+                                                                record_as_expense: true,
+                                                                paid_from_drawer: false,
+                                                            });
+                                                        }}
+                                                        className="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold"
+                                                    >
+                                                        Selesaikan / Ganti Rugi
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+const BOARD_COLUMNS = [
+    {
+        id: 'wash',
+        title: 'Dicuci',
+        statuses: ['queued', 'washing', 'drying'],
+        backStatus: 'washing',
+        nextStatus: 'ironing',
+        dot: 'bg-blue-500',
+    },
+    {
+        id: 'iron',
+        title: 'Disetrika',
+        statuses: ['ironing'],
+        backStatus: 'ironing',
+        nextStatus: 'packing',
+        dot: 'bg-amber-500',
+    },
+    {
+        id: 'pack',
+        title: 'Masuk Rak',
+        statuses: ['packing'],
+        backStatus: 'packing',
+        nextStatus: 'ready',
+        needRack: true,
+        dot: 'bg-slate-500',
+    },
+    {
+        id: 'ready',
+        title: 'Siap Ambil',
+        statuses: ['ready'],
+        backStatus: 'ready',
+        nextStatus: 'completed',
+        dot: 'bg-emerald-500',
+    },
+];
+
+function getColumnIndex(status) {
+    return BOARD_COLUMNS.findIndex((column) => column.statuses.includes(status));
+}
+
+export function ProcessBoardWindow({ state, service, notify, reload, initialTab }) {
+    const [onlyOverdue, setOnlyOverdue] = useState(initialTab === 'overdue');
+    const [rackInputs, setRackInputs] = useState({});
+    const [draggingId, setDraggingId] = useState(null);
+    const [dragOverColumn, setDragOverColumn] = useState(null);
+
+    React.useEffect(() => {
+        if (initialTab === 'overdue') {
+            setOnlyOverdue(true);
+        }
+    }, [initialTab]);
+
+    const updateStage = async (order, nextStatus, rackLocation) => {
+        try {
+            const res = await service.advanceOrderStage(order.id, {
+                next_status: nextStatus,
+                rack_location: rackLocation,
+            });
+            notify(res.message);
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const sortedOrders = (orders) =>
+        [...orders].sort((a, b) => {
+            const rank = { overdue: 0, soon: 1, ok: 2 };
+            const dueA = getDueInfo(a);
+            const dueB = getDueInfo(b);
+            const rankA = dueA ? rank[dueA.state] : 3;
+            const rankB = dueB ? rank[dueB.state] : 3;
+            if (rankA !== rankB) return rankA - rankB;
+            return (dueA?.diffMs ?? 9e12) - (dueB?.diffMs ?? 9e12);
+        });
+
+    const activeOrders = (state.orders || []).filter((o) => getColumnIndex(o.process_status) >= 0);
+    const overdueCount = activeOrders.filter((o) => getDueInfo(o)?.state === 'overdue').length;
+    const visibleOrders = onlyOverdue ? activeOrders.filter((o) => getDueInfo(o)?.state === 'overdue') : activeOrders;
+
+    const handleAdvance = (order) => {
+        const index = getColumnIndex(order.process_status);
+        if (index < 0) return;
+        const column = BOARD_COLUMNS[index];
+        const nextStatus = index === BOARD_COLUMNS.length - 1 ? 'completed' : BOARD_COLUMNS[index + 1].nextStatus;
+        const rack = column.needRack ? rackInputs[order.id] || 'Rak A-01' : order.rack_location || '';
+        updateStage(order, nextStatus, rack);
+    };
+
+    const handleDrop = (event, column, columnIndex) => {
+        event.preventDefault();
+        setDragOverColumn(null);
+        const orderId = Number(event.dataTransfer.getData('text/plain') || draggingId);
+        const order = activeOrders.find((o) => Number(o.id) === orderId);
+        setDraggingId(null);
+        if (!order) return;
+
+        const currentIndex = getColumnIndex(order.process_status);
+        if (currentIndex < 0 || currentIndex === columnIndex) return;
+
+        const isBackward = columnIndex < currentIndex;
+        if (isBackward && !window.confirm(`Pindahkan ${order.invoice_code} kembali ke ${column.title}?`)) {
+            return;
+        }
+
+        const rack = column.needRack ? rackInputs[order.id] || 'Rak A-01' : order.rack_location || '';
+        updateStage(order, column.backStatus, rack);
+    };
+
+    return (
+        <div className="space-y-5 text-sm sm:text-base">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setOnlyOverdue(false)}
+                        className={`rounded-xl px-4 py-2 text-xs font-semibold border transition ${
+                            !onlyOverdue
+                                ? 'bg-blue-700 text-white border-blue-700'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                    >
+                        Semua Cucian
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setOnlyOverdue(true)}
+                        className={`rounded-xl px-4 py-2 text-xs font-semibold border transition ${
+                            onlyOverdue
+                                ? 'bg-red-600 text-white border-red-600'
+                                : 'bg-white text-red-700 border-red-200 hover:bg-red-50'
+                        }`}
+                    >
+                        Terlambat ({overdueCount})
+                    </button>
+                </div>
+                <p className="text-xs text-slate-500">Geser kartu antar kolom, atau gunakan tombol Lanjut di kartu.</p>
+            </div>
+
+            <div className="flex gap-4 overflow-x-auto pb-3 lg:overflow-visible">
+                {BOARD_COLUMNS.map((column, columnIndex) => {
+                    const columnOrders = sortedOrders(visibleOrders.filter((o) => column.statuses.includes(o.process_status)));
+                    const isDropTarget = dragOverColumn === column.id;
+
+                    return (
+                        <section
+                            key={column.id}
+                            onDragOver={(event) => {
+                                event.preventDefault();
+                                event.dataTransfer.dropEffect = 'move';
+                                setDragOverColumn(column.id);
+                            }}
+                            onDragLeave={() => setDragOverColumn((current) => (current === column.id ? null : current))}
+                            onDrop={(event) => handleDrop(event, column, columnIndex)}
+                            className={`flex w-[280px] shrink-0 flex-col rounded-2xl border p-3 transition lg:w-auto lg:flex-1 ${
+                                isDropTarget
+                                    ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/30'
+                                    : 'border-slate-200 bg-slate-50/80'
+                            }`}
+                        >
+                            <header className="mb-3 flex items-center justify-between gap-2 px-1">
+                                <div className="flex items-center gap-2">
+                                    <span className={`size-2.5 rounded-full ${column.dot}`} aria-hidden="true" />
+                                    <h3 className="font-semibold text-slate-900">{column.title}</h3>
+                                </div>
+                                <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-600 border border-slate-200">
+                                    {columnOrders.length}
+                                </span>
+                            </header>
+
+                            <div className="min-h-[140px] space-y-3">
+                                {columnOrders.length === 0 && (
+                                    <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
+                                        Belum ada cucian
+                                    </div>
+                                )}
+
+                                {columnOrders.map((o) => {
+                                    const dueInfo = getDueInfo(o);
+                                    const isOverdue = dueInfo?.state === 'overdue';
+                                    const isSoon = dueInfo?.state === 'soon';
+                                    const itemNotes = (o.items || [])
+                                        .filter((it) => it.item_notes)
+                                        .map((it) => `${it.package_name}: ${it.item_notes}`);
+                                    const notes = [
+                                        o.customer?.permanent_notes && `Preferensi: ${o.customer.permanent_notes}`,
+                                        o.precheck_condition_notes && `Nota: ${o.precheck_condition_notes}`,
+                                        itemNotes.length > 0 && `Per item: ${itemNotes.join(' | ')}`,
+                                    ].filter(Boolean);
+
+                                    return (
+                                        <article
+                                            key={o.id}
+                                            draggable
+                                            onDragStart={(event) => {
+                                                event.dataTransfer.effectAllowed = 'move';
+                                                event.dataTransfer.setData('text/plain', String(o.id));
+                                                setDraggingId(o.id);
+                                            }}
+                                            onDragEnd={() => {
+                                                setDraggingId(null);
+                                                setDragOverColumn(null);
+                                            }}
+                                            className={`rounded-xl border bg-white p-3.5 shadow-2xs cursor-grab active:cursor-grabbing transition ${
+                                                draggingId === o.id ? 'opacity-40' : ''
+                                            } ${isOverdue ? 'border-red-300' : isSoon ? 'border-amber-300' : 'border-slate-200'}`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-slate-500">{o.invoice_code}</span>
+                                                {dueInfo && (
+                                                    <span
+                                                        className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-bold border ${
+                                                            isOverdue
+                                                                ? 'bg-red-600 text-white border-red-600'
+                                                                : isSoon
+                                                                  ? 'bg-amber-100 text-amber-900 border-amber-300'
+                                                                  : 'bg-white text-slate-600 border-slate-200'
+                                                        }`}
+                                                    >
+                                                        <Clock className="size-3" />
+                                                        {dueInfo.badgeText}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <h4 className="mt-2 font-semibold text-slate-900">{o.customer?.name}</h4>
+                                            <p className="mt-1 text-xs text-slate-600">
+                                                {o.total_pieces} Potong, Parfum {o.parfum_choice}
+                                            </p>
+                                            {o.rack_location && (
+                                                <span className="mt-2 inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200">
+                                                    {o.rack_location}
+                                                </span>
+                                            )}
+
+                                            {notes.length > 0 && (
+                                                <p className="mt-2 line-clamp-2 rounded-lg bg-amber-50 p-2 text-[11px] leading-relaxed text-amber-900">
+                                                    {notes.join(' ')}
+                                                </p>
+                                            )}
+
+                                            {column.needRack && (
+                                                <select
+                                                    draggable={false}
+                                                    onDragStart={(event) => event.stopPropagation()}
+                                                    value={rackInputs[o.id] || 'Rak A-01'}
+                                                    onChange={(event) => setRackInputs({ ...rackInputs, [o.id]: event.target.value })}
+                                                    className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                                                >
+                                                    <option>Rak A-01</option>
+                                                    <option>Rak A-02</option>
+                                                    <option>Rak A-03</option>
+                                                    <option>Rak B-01</option>
+                                                    <option>Rak B-02</option>
+                                                    <option>Rak Sepatu</option>
+                                                </select>
+                                            )}
+
+                                            <button
+                                                type="button"
+                                                draggable={false}
+                                                onDragStart={(event) => event.stopPropagation()}
+                                                onClick={() => handleAdvance(o)}
+                                                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-800"
+                                            >
+                                                {columnIndex === BOARD_COLUMNS.length - 1 ? 'Diserahkan' : 'Lanjut'}
+                                                <ArrowRight className="size-3.5" />
+                                            </button>
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+export function DeliveryWindow({ state, service, notify, reload }) {
+    const activeBranch = (state.branches || []).find((b) => Number(b.id) === Number(state.active_branch_id)) || state.branches?.[0];
+    const defaultLat = activeBranch?.latitude ? Number(activeBranch.latitude) : -6.2261;
+    const defaultLng = activeBranch?.longitude ? Number(activeBranch.longitude) : 106.8583;
+
+    const deliveries = state.deliveries || [];
+    const [selectedDelId, setSelectedDelId] = useState(
+        () =>
+            deliveries.find((d) => d.status !== 'completed' && d.latitude && d.longitude)?.id ||
+            deliveries.find((d) => d.latitude && d.longitude)?.id ||
+            deliveries[0]?.id ||
+            null
+    );
+    const [showForm, setShowForm] = useState(false);
+    const [editingDelId, setEditingDelId] = useState(null);
+    const [form, setForm] = useState({
+        customer_name: '',
+        customer_phone: '',
+        address: '',
+        courier_user_id: '',
+        status: 'pending',
+        latitude: defaultLat,
+        longitude: defaultLng,
+    });
+    const couriers = (state.staff || []).filter((s) => s.role === 'courier' || s.role === 'owner');
+    const canDelete = ['owner', 'admin_branch', 'cashier'].includes(state.user?.role);
+
+    const resetForm = () => {
+        setEditingDelId(null);
+        setForm({
+            customer_name: '',
+            customer_phone: '',
+            address: '',
+            courier_user_id: '',
+            status: 'pending',
+            latitude: defaultLat,
+            longitude: defaultLng,
+        });
+        setShowForm(false);
+    };
+
+    const handleOpenNew = () => {
+        if (showForm && !editingDelId) {
+            resetForm();
+            return;
+        }
+        setEditingDelId(null);
+        setForm({
+            customer_name: '',
+            customer_phone: '',
+            address: '',
+            courier_user_id: '',
+            status: 'pending',
+            latitude: defaultLat,
+            longitude: defaultLng,
+        });
+        setShowForm(true);
+    };
+
+    const handleOpenEdit = (del) => {
+        setEditingDelId(del.id);
+        setForm({
+            customer_name: del.customer_name || '',
+            customer_phone: del.customer_phone || '',
+            address: del.address || '',
+            courier_user_id: del.courier_user_id ? String(del.courier_user_id) : '',
+            status: del.status || 'pending',
+            latitude: del.latitude !== null && del.latitude !== undefined ? Number(del.latitude) : defaultLat,
+            longitude: del.longitude !== null && del.longitude !== undefined ? Number(del.longitude) : defaultLng,
+        });
+        setShowForm(true);
+    };
+
+    const handleSavePickup = async (e) => {
+        e.preventDefault();
+        try {
+            const payload = {
+                customer_name: form.customer_name,
+                customer_phone: form.customer_phone,
+                address: form.address,
+                courier_user_id: form.courier_user_id ? Number(form.courier_user_id) : null,
+                latitude: form.latitude !== '' && form.latitude !== null ? Number(form.latitude) : null,
+                longitude: form.longitude !== '' && form.longitude !== null ? Number(form.longitude) : null,
+                branch_id: state.active_branch_id,
+                ...(editingDelId ? { status: form.status } : {}),
+            };
+            const res = editingDelId
+                ? await service.updateDelivery(editingDelId, payload)
+                : await service.storePickupTask(payload);
+            notify(res.message);
+            if (res.delivery?.id) {
+                setSelectedDelId(res.delivery.id);
+            }
+            resetForm();
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const handleUpdate = async (del, status) => {
+        try {
+            const res = await service.updateDelivery(del.id, { status });
+            notify(res.message);
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const handleDelete = async (del) => {
+        if (!window.confirm(`Hapus jadwal kurir untuk "${del.customer_name}"?`)) return;
+        try {
+            const res = await service.deleteDelivery(del.id);
+            notify(res.message);
+            if (editingDelId === del.id) {
+                resetForm();
+            }
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const statusBadge = (status) => {
+        if (status === 'completed') return { label: 'Selesai', cls: 'bg-emerald-100 text-emerald-800' };
+        if (status === 'on_the_way') return { label: 'Sedang Jalan', cls: 'bg-blue-100 text-blue-800' };
+        if (status === 'assigned') return { label: 'Ditugaskan', cls: 'bg-amber-100 text-amber-800' };
+        return { label: 'Menunggu Kurir', cls: 'bg-slate-200 text-slate-700' };
+    };
+
+    return (
+        <div className="space-y-4 text-sm sm:text-base">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <span className="font-semibold text-slate-900 text-base lg:text-lg">Peta & Daftar Tugas Kurir</span>
+                    <div className="text-xs text-slate-500">Klik pin di peta atau tombol Rute untuk lihat jalur jalan & estimasi waktu</div>
+                </div>
+                <button
+                    type="button"
+                    onClick={handleOpenNew}
+                    className="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs sm:text-sm"
+                >
+                    {showForm && !editingDelId ? 'Tutup Form' : '+ Jadwal Jemput Baru'}
+                </button>
+            </div>
+
+            <CourierRouteMap
+                branch={activeBranch}
+                deliveries={deliveries}
+                selectedDeliveryId={selectedDelId}
+                onSelectDelivery={setSelectedDelId}
+            />
+
+            {showForm && (
+                <form onSubmit={handleSavePickup} className="bg-slate-50 border border-blue-200 rounded-xl p-4 lg:p-5 space-y-3.5">
+                    <div className="flex items-center justify-between">
+                        <span className="font-semibold text-slate-900">
+                            {editingDelId ? `Edit Tugas Kurir: ${form.customer_name}` : 'Buat Jadwal Penjemputan Baru'}
+                        </span>
+                        <button type="button" onClick={resetForm} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
+                            Batal
+                        </button>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                        <input required placeholder="Nama Pelanggan *" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white" />
+                        <input required placeholder="Nomor WhatsApp *" value={form.customer_phone} onChange={(e) => setForm({ ...form, customer_phone: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white" />
+                        <input required placeholder="Alamat Penjemputan / Antar *" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white sm:col-span-2" />
+                        <select value={form.courier_user_id} onChange={(e) => setForm({ ...form, courier_user_id: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white">
+                            <option value="">-- Belum Pilih Kurir --</option>
+                            {couriers.map((c) => (
+                                <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                        </select>
+                        {editingDelId && (
+                            <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white font-medium">
+                                <option value="pending">Status: Menunggu Kurir</option>
+                                <option value="assigned">Status: Ditugaskan</option>
+                                <option value="on_the_way">Status: Sedang Jalan</option>
+                                <option value="completed">Status: Selesai</option>
+                            </select>
+                        )}
+                    </div>
+
+                    <div className="space-y-1.5 pt-1">
+                        <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-red-600" />
+                            <span>Tentukan Titik Pin Rumah Pelanggan (Cari alamat atau geser pin di peta):</span>
+                        </div>
+                        <GojekPinPicker
+                            latitude={form.latitude}
+                            longitude={form.longitude}
+                            pinLabel={form.customer_name || 'Lokasi Pelanggan'}
+                            height="230px"
+                            onChange={({ latitude, longitude }) =>
+                                setForm((prev) => ({ ...prev, latitude, longitude }))
+                            }
+                            onAddressResolved={(addr) =>
+                                setForm((prev) => ({ ...prev, address: addr }))
+                            }
+                        />
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                        <button type="submit" className="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">
+                            {editingDelId ? 'Simpan Perubahan' : 'Simpan Jadwal'}
+                        </button>
+                        <button type="button" onClick={resetForm} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium text-sm">
+                            Batal
+                        </button>
+                    </div>
+                </form>
+            )}
+
+            <div className="space-y-3">
+                {deliveries.map((d) => {
+                    const assignedCourier = (state.staff || []).find((s) => Number(s.id) === Number(d.courier_user_id));
+                    const stInfo = statusBadge(d.status);
+                    const hasCoords = d.latitude !== null && d.latitude !== undefined && d.longitude !== null && d.longitude !== undefined;
+                    const isSelected = Number(selectedDelId) === Number(d.id);
+                    const mapsHref = hasCoords
+                        ? `https://www.google.com/maps/dir/?api=1&destination=${d.latitude},${d.longitude}`
+                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address)}`;
+                    return (
+                        <div
+                            key={d.id}
+                            className={`border rounded-xl p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3 transition ${
+                                isSelected ? 'bg-blue-50/40 border-blue-400 ring-1 ring-blue-300' : 'bg-slate-50/80 border-slate-200'
+                            }`}
+                        >
+                            <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className={`px-2.5 py-0.5 rounded-md font-semibold text-xs ${d.direction === 'pickup' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-blue-50 text-blue-700 border border-blue-200'}`}>
+                                        {d.direction === 'pickup' ? 'Jemput' : 'Antar'}
+                                    </span>
+                                    <span className="font-semibold text-slate-900 text-base">{d.customer_name}</span>
+                                    <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${stInfo.cls}`}>{stInfo.label}</span>
+                                    {hasCoords ? (
+                                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+                                            Pin Tersedia
+                                        </span>
+                                    ) : (
+                                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px]">
+                                            Belum Ada Pin
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="text-xs sm:text-sm text-slate-500">
+                                    {d.address}, {d.customer_phone}
+                                    {assignedCourier ? ` • Kurir: ${assignedCourier.name}` : ' • Belum ada kurir'}
+                                </div>
+                                {d.order && (
+                                    <div className="text-xs sm:text-sm font-medium flex flex-wrap gap-x-3 gap-y-1">
+                                        <span className="font-mono text-slate-700">{d.order.invoice_code}</span>
+                                        {Number(d.cod_amount_to_collect) > 0 ? (
+                                            <span className="text-amber-700">Tagih COD {formatRp(d.cod_amount_to_collect)}</span>
+                                        ) : d.order.payment_status === 'paid' ? (
+                                            <span className="text-emerald-700">Sudah lunas, tidak perlu tagih</span>
+                                        ) : d.order.payment_status === 'b2b_billed' ? (
+                                            <span className="text-indigo-700">Tagihan B2B bulanan</span>
+                                        ) : (
+                                            <span className="text-amber-700">Belum lunas {formatRp(d.order.total_amount)}</span>
+                                        )}
+                                        {d.direction !== 'pickup' && !['ready', 'completed'].includes(d.order.process_status) && (
+                                            <span className="text-red-700">Cucian belum siap diantar</span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                            <div className="flex flex-wrap gap-2 text-xs sm:text-sm">
+                                {hasCoords && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedDelId(d.id)}
+                                        className={`px-3 py-2 rounded-xl border font-semibold inline-flex items-center gap-1 ${
+                                            isSelected
+                                                ? 'bg-blue-700 border-blue-700 text-white'
+                                                : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50'
+                                        }`}
+                                    >
+                                        <Navigation className="w-3.5 h-3.5" /> Rute Peta
+                                    </button>
+                                )}
+                                <a
+                                    href={mapsHref}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold"
+                                >
+                                    Google Maps
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() => handleOpenEdit(d)}
+                                    className="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1"
+                                >
+                                    <Edit3 className="w-3.5 h-3.5" /> Edit
+                                </button>
+                                {d.status !== 'completed' && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleUpdate(d, 'completed')}
+                                            disabled={!assignedCourier && state.user?.role !== 'courier'}
+                                            title={!assignedCourier && state.user?.role !== 'courier' ? 'Tugaskan kurir dulu lewat tombol Edit' : undefined}
+                                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold flex items-center gap-1.5"
+                                        >
+                                            <Check className="w-4 h-4" /> Selesai
+                                        </button>
+                                        {canDelete && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDelete(d)}
+                                                className="px-3 py-2 rounded-xl bg-white border border-red-200 hover:bg-red-50 text-red-700 font-semibold inline-flex items-center gap-1"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" /> Hapus
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+export function CustomersWindow({ state, service, notify, reload }) {
+    const [showForm, setShowForm] = useState(false);
+    const [editingCustomerId, setEditingCustomerId] = useState(null);
+    const [search, setSearch] = useState('');
+    const [form, setForm] = useState({ name: '', phone_wa: '', address: '', permanent_notes: '', is_b2b: false });
+
+    const customers = state.customers || [];
+    const filteredCustomers = customers.filter((c) => {
+        const q = search.trim().toLowerCase();
+        if (!q) return true;
+        return (
+            String(c.name || '').toLowerCase().includes(q) ||
+            String(c.phone_wa || '').toLowerCase().includes(q) ||
+            String(c.address || '').toLowerCase().includes(q) ||
+            String(c.permanent_notes || '').toLowerCase().includes(q)
+        );
+    });
+
+    const resetForm = () => {
+        setForm({ name: '', phone_wa: '', address: '', permanent_notes: '', is_b2b: false });
+        setEditingCustomerId(null);
+        setShowForm(false);
+    };
+
+    const handleOpenNew = () => {
+        if (showForm && !editingCustomerId) {
+            resetForm();
+            return;
+        }
+        setEditingCustomerId(null);
+        setForm({ name: '', phone_wa: '', address: '', permanent_notes: '', is_b2b: false });
+        setShowForm(true);
+    };
+
+    const handleOpenEdit = (cust) => {
+        setEditingCustomerId(cust.id);
+        setForm({
+            name: cust.name || '',
+            phone_wa: cust.phone_wa || '',
+            address: cust.address || '',
+            permanent_notes: cust.permanent_notes || '',
+            is_b2b: Boolean(cust.is_b2b),
+        });
+        setShowForm(true);
+    };
+
+    const handleSave = async (e) => {
+        e.preventDefault();
+        try {
+            const res = editingCustomerId
+                ? await service.updateCustomer(editingCustomerId, form)
+                : await service.storeCustomer({ ...form, branch_id: state.active_branch_id });
+            notify(res.message);
+            resetForm();
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const handleDelete = async (cust) => {
+        if (!window.confirm(`Hapus pelanggan "${cust.name}"?`)) {
+            return;
+        }
+        try {
+            const res = await service.deleteCustomer(cust.id);
+            notify(res.message);
+            if (editingCustomerId === cust.id) {
+                resetForm();
+            }
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const [topupFor, setTopupFor] = useState(null);
+    const [topupForm, setTopupForm] = useState({ amount_rp: '', payment_method: 'cash' });
+
+    const handleTopup = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await service.topupCustomerDeposit(topupFor.id, {
+                amount_rp: Number(topupForm.amount_rp),
+                payment_method: topupForm.payment_method,
+                branch_id: state.active_branch_id,
+            });
+            notify(res.message);
+            setTopupFor(null);
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    return (
+        <div className="space-y-4 text-sm sm:text-base">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="font-semibold text-slate-900 text-base lg:text-lg">
+                    Daftar Pelanggan ({search.trim() ? `${filteredCustomers.length} dari ${customers.length}` : customers.length})
+                </span>
+                <button
+                    type="button"
+                    onClick={handleOpenNew}
+                    className="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs sm:text-sm"
+                >
+                    {showForm && !editingCustomerId ? 'Tutup Form' : '+ Pelanggan Baru'}
+                </button>
+            </div>
+
+            <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                    type="text"
+                    placeholder="Cari nama, nomor WA, alamat, atau catatan pelanggan..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 outline-none focus:border-blue-500"
+                />
+                {search && (
+                    <button
+                        type="button"
+                        onClick={() => setSearch('')}
+                        aria-label="Reset pencarian"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                )}
+            </div>
+
+            {showForm && (
+                <form onSubmit={handleSave} className="bg-slate-50 border border-blue-200 rounded-xl p-4 lg:p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                        <span className="font-semibold text-slate-900">
+                            {editingCustomerId ? `Edit Pelanggan: ${form.name}` : 'Tambah Pelanggan Baru'}
+                        </span>
+                        <button type="button" onClick={resetForm} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
+                            Batal
+                        </button>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                        <input required placeholder="Nama Pelanggan *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white" />
+                        <input required placeholder="Nomor WhatsApp *" value={form.phone_wa} onChange={(e) => setForm({ ...form, phone_wa: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white" />
+                        <input placeholder="Alamat Rumah" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white" />
+                        <input placeholder="Catatan parfum / alergi" value={form.permanent_notes} onChange={(e) => setForm({ ...form, permanent_notes: e.target.value })} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white" />
+                    </div>
+                    <label className="flex items-center gap-2 text-xs sm:text-sm text-slate-700 font-medium">
+                        <input
+                            type="checkbox"
+                            checked={Boolean(form.is_b2b)}
+                            onChange={(e) => setForm({ ...form, is_b2b: e.target.checked })}
+                        />
+                        Pelanggan Korporat / B2B (Hotel, Kos, Klinik)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <button type="submit" className="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">
+                            {editingCustomerId ? 'Simpan Perubahan' : 'Simpan Pelanggan'}
+                        </button>
+                        <button type="button" onClick={resetForm} className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium text-sm">
+                            Batal
+                        </button>
+                    </div>
+                </form>
+            )}
+
+            <div className="space-y-3">
+                {filteredCustomers.length === 0 ? (
+                    <div className="p-6 text-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-500 text-sm">
+                        Tidak ada pelanggan yang cocok dengan pencarian &ldquo;{search.trim()}&rdquo;.
+                    </div>
+                ) : (
+                    filteredCustomers.map((c) => (
+                        <div key={c.id} className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3">
+                            <div className="space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-semibold text-slate-900 text-base">{c.name}</span>
+                                    {c.is_b2b && (
+                                        <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-semibold">
+                                            B2B
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="text-xs sm:text-sm text-slate-500">{c.phone_wa}, {c.address || 'Alamat belum diisi'}</div>
+                                {c.permanent_notes && <div className="text-amber-800 text-xs sm:text-sm mt-1">Catatan: {c.permanent_notes}</div>}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                                <span className="font-semibold text-emerald-700 mr-1">Saldo: {formatRp(c.deposit_balance_rp)}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setTopupFor(c);
+                                        setTopupForm({ amount_rp: '', payment_method: 'cash' });
+                                    }}
+                                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold"
+                                >
+                                    + Isi Saldo
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleOpenEdit(c)}
+                                    className="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1"
+                                >
+                                    <Edit3 className="w-3.5 h-3.5" /> Edit
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleDelete(c)}
+                                    className="px-3 py-2 rounded-xl bg-white border border-red-200 hover:bg-red-50 text-red-700 font-semibold inline-flex items-center gap-1"
+                                >
+                                    <Trash2 className="w-3.5 h-3.5" /> Hapus
+                                </button>
+                            </div>
+                            {topupFor?.id === c.id && (
+                                <form onSubmit={handleTopup} className="basis-full flex flex-wrap items-end gap-2.5 pt-3 border-t border-slate-200 text-sm">
+                                    <div>
+                                        <label className="block text-xs font-medium text-slate-600 mb-1">Nominal isi saldo (Rp)</label>
+                                        <input
+                                            type="number"
+                                            min="10000"
+                                            step="1000"
+                                            required
+                                            autoFocus
+                                            value={topupForm.amount_rp}
+                                            onChange={(e) => setTopupForm({ ...topupForm, amount_rp: e.target.value })}
+                                            placeholder="Min. 10.000"
+                                            className="w-40 px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-slate-600 mb-1">Diterima via</label>
+                                        <select
+                                            value={topupForm.payment_method}
+                                            onChange={(e) => setTopupForm({ ...topupForm, payment_method: e.target.value })}
+                                            className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-medium"
+                                        >
+                                            <option value="cash">Tunai (masuk laci)</option>
+                                            <option value="qris_toko">QRIS Toko</option>
+                                            <option value="transfer">Transfer Bank</option>
+                                        </select>
+                                    </div>
+                                    <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                                        Simpan {topupForm.amount_rp ? formatRp(topupForm.amount_rp) : ''}
+                                    </button>
+                                    <button type="button" onClick={() => setTopupFor(null)} className="px-3 py-2 rounded-lg text-slate-600 font-medium">
+                                        Batal
+                                    </button>
+                                </form>
+                            )}
+                        </div>
+                    ))
+                )}
+            </div>
+        </div>
+    );
+}

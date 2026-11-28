@@ -1,0 +1,799 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+    ShoppingCart,
+    PackageCheck,
+    Sparkles,
+    Truck,
+    Users,
+    Camera,
+    Wallet,
+    BadgeDollarSign,
+    Store,
+    BarChart3,
+    CreditCard,
+    BookOpen,
+    Shield,
+    Minus,
+    Maximize2,
+    X,
+    HelpCircle,
+    RotateCcw,
+    LogOut,
+    Building2,
+    AlertTriangle,
+    Clock,
+    MessageSquareWarning,
+} from 'lucide-react';
+import { createDataService, formatRp, getDueInfo } from './services/dataAdapter';
+import ReceiptAndWaModal from './components/ReceiptAndWaModal';
+import { PosWindow, PickupPayWindow, ProcessBoardWindow, DeliveryWindow, CustomersWindow } from './windows/OperationalWindows';
+import {
+    AttendanceWindow,
+    ShiftExpenseWindow,
+    PayrollHrWindow,
+    BranchesPackagesWindow,
+    ReportsAuditWindow,
+    BillingSubscriptionWindow,
+    GuideWindow,
+    SuperuserWindow,
+} from './windows/ManagementWindows';
+
+const DESKTOP_APPS = [
+    {
+        key: 'pos',
+        title: 'Terima Cucian',
+        desc: 'Buat nota pelanggan baru',
+        icon: ShoppingCart,
+        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        roles: ['owner', 'admin_branch', 'cashier'],
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'pickup_pay',
+        title: 'Ambil & Bayar',
+        desc: 'Cek posisi rak & pelunasan',
+        icon: PackageCheck,
+        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        roles: ['owner', 'admin_branch', 'cashier'],
+        badge: (s) => (s.orders || []).filter((o) => o.process_status === 'ready').length,
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'process',
+        title: 'Proses Cucian',
+        desc: 'Cuci, setrika & masuk rak',
+        icon: Sparkles,
+        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        roles: ['owner', 'admin_branch', 'cashier', 'production'],
+        badge: (s) => (s.orders || []).filter((o) => !['completed', 'voided', 'ready'].includes(o.process_status)).length,
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'delivery',
+        title: 'Antar Jemput',
+        desc: 'Tugas kurir jemput & antar',
+        icon: Truck,
+        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        roles: ['owner', 'admin_branch', 'cashier', 'courier'],
+        badge: (s) => (s.deliveries || []).filter((d) => d.status !== 'completed').length,
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'customers',
+        title: 'Data Pelanggan',
+        desc: 'Daftar pelanggan & deposit',
+        icon: Users,
+        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        roles: ['owner', 'admin_branch', 'cashier'],
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'attendance',
+        title: 'Absen & Kalender',
+        desc: 'GPS 300m, kalender & ajukan izin',
+        icon: Camera,
+        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        roles: ['owner', 'admin_branch', 'cashier', 'production', 'courier'],
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'shift',
+        title: 'Biaya & Kas Laci',
+        desc: 'Gas, listrik, sabun & tutup shift',
+        icon: Wallet,
+        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        roles: ['owner', 'admin_branch', 'cashier'],
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'payroll',
+        title: 'SDM & Karyawan',
+        desc: 'Staf, persetujuan cuti, kasbon & slip gaji',
+        icon: BadgeDollarSign,
+        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        roles: ['owner'],
+        badge: (s) => (s.schedules || []).filter((sc) => sc.approval_status === 'pending').length,
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'reports',
+        title: 'Laporan & Mutasi',
+        desc: 'Laba rugi, mutasi kas, transaksi & shift',
+        icon: BarChart3,
+        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        roles: ['owner'],
+        badge: (s) => (s.audit_logs || []).filter((l) => l.severity === 'critical').length,
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'branches',
+        title: 'Cabang & Harga',
+        desc: 'Titik GPS 300m & tarif paket',
+        icon: Store,
+        iconBg: 'bg-slate-100 text-slate-700 border-slate-300',
+        roles: ['owner'],
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'billing',
+        title: 'Langganan',
+        desc: 'Paket Rp 100rb / Rp 500rb',
+        icon: CreditCard,
+        iconBg: 'bg-slate-100 text-slate-700 border-slate-300',
+        roles: ['owner'],
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'superuser',
+        title: 'Panel Superuser',
+        desc: 'Kelola seluruh mitra UMKM',
+        icon: Shield,
+        iconBg: 'bg-slate-100 text-slate-800 border-slate-300',
+        roles: ['superuser'],
+        size: 'max-w-6xl min-h-[76vh]',
+    },
+    {
+        key: 'guide',
+        title: 'Panduan Mudah',
+        desc: 'Petunjuk singkat pemakaian',
+        icon: BookOpen,
+        iconBg: 'bg-slate-100 text-slate-700 border-slate-300',
+        roles: ['superuser', 'owner', 'admin_branch', 'cashier', 'production', 'courier'],
+        size: 'max-w-5xl min-h-[68vh]',
+    },
+];
+
+/**
+ * Pengingat langganan di dashboard: H-7 trial/masa aktif, masa tenggang H+3, lalu terkunci (suspended).
+ */
+function getSubscriptionNotice(tenant, role) {
+    if (!tenant || role === 'superuser') return null;
+    const isOwner = role === 'owner';
+    const days = tenant.days_remaining ?? 30;
+    const expired = tenant.status === 'grace_period' || days <= 0;
+
+    if (tenant.status === 'suspended') {
+        return isOwner
+            ? { urgent: true, title: 'Langganan toko berhenti', text: 'Semua data Anda aman, tetapi nota baru dikunci sampai paket diperpanjang. Aktif kembali begitu pembayaran diterima.', cta: 'Perpanjang Sekarang' }
+            : { urgent: true, title: 'Langganan toko berhenti', text: 'Nota baru belum bisa dibuat. Hubungi pemilik toko untuk memperpanjang langganan.' };
+    }
+    if (!isOwner) return null;
+
+    if (expired) {
+        const grace = tenant.grace_days_left > 0 ? `${tenant.grace_days_left} hari lagi kasir tidak bisa membuat nota baru.` : 'Segera perpanjang agar kasir tidak terhenti.';
+        return { urgent: true, title: 'Masa aktif langganan sudah habis', text: grace, cta: 'Perpanjang Sekarang' };
+    }
+    if (days <= 7) {
+        return tenant.is_trial
+            ? {
+                  urgent: false,
+                  title: `Trial gratis tinggal ${days} hari`,
+                  text:
+                      tenant.orders_total > 0
+                          ? `${tenant.orders_total} nota sudah tercatat di toko Anda. Lanjutkan mulai Rp 83rb/bulan dengan paket tahunan.`
+                          : 'Coba buat nota pertama dari menu Terima Cucian, lalu lanjutkan mulai Rp 83rb/bulan dengan paket tahunan.',
+                  cta: 'Pilih Paket',
+              }
+            : { urgent: false, title: `Langganan berakhir ${days} hari lagi`, text: 'Perpanjang sekarang agar operasional kasir tidak terhenti.', cta: 'Perpanjang' };
+    }
+    return null;
+}
+
+export default function DesktopOS({ mode }) {
+    const isDemo = mode === 'demo';
+    const service = useMemo(() => createDataService(mode), [mode]);
+
+    const [state, setState] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [toast, setToast] = useState(null);
+    const [windows, setWindows] = useState([]);
+    const [activeWinKey, setActiveWinKey] = useState(null);
+    const [guideFocusKey, setGuideFocusKey] = useState(null);
+    const [windowTabHints, setWindowTabHints] = useState({ process: null, pickup_pay: null, payroll: null, branches: null });
+    const [windowTabTick, setWindowTabTick] = useState(0);
+    const [receiptOrder, setReceiptOrder] = useState(null);
+    const [clock, setClock] = useState(() => new Date());
+
+    const notify = (msg, type = 'success') => {
+        setToast({ msg, type });
+        setTimeout(() => setToast(null), 3800);
+    };
+
+    const loadWorkspace = async (branchId = null) => {
+        try {
+            const data = await service.bootstrap(branchId);
+            setState(data);
+        } catch (err) {
+            notify(err.message, 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadWorkspace();
+        const timer = setInterval(() => setClock(new Date()), 30000);
+        return () => clearInterval(timer);
+    }, []);
+
+    const openWindow = (key, extraArg = null) => {
+        if (key === 'guide' && extraArg) {
+            setGuideFocusKey(extraArg);
+        } else if (extraArg && typeof extraArg === 'string') {
+            setWindowTabHints((prev) => ({ ...prev, [key]: extraArg }));
+            setWindowTabTick((n) => n + 1);
+        }
+        setWindows((prev) => {
+            const exists = prev.find((w) => w.key === key);
+            if (exists) {
+                return prev.map((w) => (w.key === key ? { ...w, minimized: false } : w));
+            }
+            return [...prev, { key, minimized: false, maximized: false }];
+        });
+        setActiveWinKey(key);
+    };
+
+    const closeWindow = (key) => {
+        setWindows((prev) => prev.filter((w) => w.key !== key));
+        if (activeWinKey === key) {
+            const remaining = windows.filter((w) => w.key !== key && !w.minimized);
+            setActiveWinKey(remaining[remaining.length - 1]?.key || null);
+        }
+    };
+
+    const toggleMinimize = (key) => {
+        setWindows((prev) => prev.map((w) => (w.key === key ? { ...w, minimized: !w.minimized } : w)));
+    };
+
+    const toggleMaximize = (key) => {
+        setWindows((prev) => prev.map((w) => (w.key === key ? { ...w, maximized: !w.maximized } : w)));
+    };
+
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && activeWinKey && !receiptOrder) {
+                closeWindow(activeWinKey);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [activeWinKey, receiptOrder]);
+
+    if (loading || !state) {
+        return (
+            <div className="h-screen w-screen bg-[#EEF2F6] text-slate-700 flex flex-col items-center justify-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-blue-700 text-white flex items-center justify-center font-bold text-base">KS</div>
+                <div className="text-base font-medium text-slate-600">Memuat ruang kerja KapanSaja Laundry...</div>
+            </div>
+        );
+    }
+
+    const userRole = state.user?.role || 'owner';
+    const visibleApps = DESKTOP_APPS.filter((app) => app.roles.includes(userRole));
+    const activeBranch = (state.branches || []).find((b) => b.id === state.active_branch_id);
+    const activeWindowObj = windows.find((w) => w.key === activeWinKey && !w.minimized);
+    const activeMeta = activeWindowObj ? DESKTOP_APPS.find((a) => a.key === activeWindowObj.key) : null;
+
+    const handleDemoRoleSwitch = async (role) => {
+        await service.switchDemoRole(role);
+        setWindows([]);
+        await loadWorkspace();
+        notify(`Beralih ke tampilan: ${role.toUpperCase()}`);
+    };
+
+    const handleResetDemo = async () => {
+        await service.resetDemo();
+        setWindows([]);
+        await loadWorkspace();
+        notify('Data simulasi berhasil direset.');
+    };
+
+    const handleLeaveImpersonation = async () => {
+        try {
+            const res = await service.leaveImpersonation();
+            setWindows([]);
+            setActiveWinKey(null);
+            await loadWorkspace();
+            notify(res.message);
+            openWindow('superuser');
+        } catch (err) {
+            notify(err.message, 'error');
+        }
+    };
+
+    const renderWindowBody = (key) => {
+        const common = {
+            state,
+            service,
+            isDemo,
+            notify,
+            reload: () => loadWorkspace(state.active_branch_id),
+            onOpenReceipt: setReceiptOrder,
+            onOpenWindow: openWindow,
+        };
+        switch (key) {
+            case 'pos':
+                return <PosWindow {...common} />;
+            case 'pickup_pay':
+                return <PickupPayWindow {...common} initialTab={windowTabHints.pickup_pay} />;
+            case 'process':
+                return <ProcessBoardWindow {...common} initialTab={windowTabHints.process} />;
+            case 'delivery':
+                return <DeliveryWindow {...common} />;
+            case 'customers':
+                return <CustomersWindow {...common} />;
+            case 'attendance':
+                return <AttendanceWindow {...common} />;
+            case 'shift':
+                return <ShiftExpenseWindow {...common} />;
+            case 'payroll':
+                return <PayrollHrWindow {...common} initialTab={windowTabHints.payroll} />;
+            case 'branches':
+                return <BranchesPackagesWindow {...common} initialTab={windowTabHints.branches} tabTrigger={windowTabTick} />;
+            case 'reports':
+                return <ReportsAuditWindow {...common} />;
+            case 'billing':
+                return <BillingSubscriptionWindow {...common} />;
+            case 'guide':
+                return <GuideWindow state={state} focusKey={guideFocusKey} />;
+            case 'superuser':
+                return (
+                    <SuperuserWindow
+                        {...common}
+                        onImpersonated={() => {
+                            setWindows([]);
+                            setActiveWinKey(null);
+                            loadWorkspace();
+                        }}
+                    />
+                );
+            default:
+                return null;
+        }
+    };
+
+    const readyCount = (state.orders || []).filter((o) => o.process_status === 'ready').length;
+    const inProcessCount = (state.orders || []).filter((o) => !['completed', 'voided', 'ready'].includes(o.process_status)).length;
+    const overdueCount = (state.orders || []).filter((o) => getDueInfo(o)?.state === 'overdue').length;
+    const openComplaintsCount = (state.complaints || []).filter((c) => ['open', 'investigating'].includes(c.status)).length;
+    const pendingLeaveCount = (state.schedules || []).filter((sc) => sc.approval_status === 'pending').length;
+    const subscriptionNotice = getSubscriptionNotice(state.tenant, userRole);
+
+    return (
+        <div className="h-screen w-screen relative overflow-hidden flex flex-col bg-[#E8EEF5] text-slate-900 print:bg-white print:h-auto print:overflow-visible">
+            {/* AREA DESKTOP UTAMA: Mengisi layar secara penuh & lega tanpa space kosong besar */}
+            <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col print:hidden">
+                <div className="w-full max-w-7xl mx-auto flex flex-col gap-5">
+                    {!isDemo && state.impersonation?.active && (
+                        <div className="bg-amber-500 text-slate-950 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm border border-amber-600">
+                            <div className="flex items-center gap-2.5 text-sm sm:text-base font-semibold">
+                                <Shield className="w-5 h-5 shrink-0" />
+                                <span>
+                                    Mode Support Superuser ({state.impersonation.superuser_name}) — Anda sedang masuk sebagai{' '}
+                                    <strong>{state.user?.name}</strong> ({userRole.toUpperCase()}) di{' '}
+                                    <strong>{state.tenant?.name}</strong>
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleLeaveImpersonation}
+                                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shrink-0 transition"
+                            >
+                                Kembali ke Superuser
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Bar Identitas Toko, Ringkasan Inline & Role Switcher */}
+                    <div className="bg-white border border-slate-300/90 rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-2xs shrink-0">
+                        <div className="flex items-center gap-3.5">
+                            <span className="w-11 h-11 rounded-xl bg-blue-700 text-white flex items-center justify-center font-bold text-sm shrink-0">
+                                KS
+                            </span>
+                            <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                                    <h1 className="text-xl lg:text-2xl font-bold text-slate-900 tracking-tight">
+                                        {userRole === 'superuser' ? 'Control Panel Superuser' : state.tenant?.name}
+                                    </h1>
+                                    <span className="text-xs px-2.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-semibold text-slate-600 uppercase">
+                                        {userRole}
+                                    </span>
+                                </div>
+                                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                                    {userRole === 'superuser'
+                                        ? 'laundry.kapansaja.com · Manajemen mitra UMKM, cabang, dan langganan'
+                                        : `${activeBranch?.name || 'Cabang Utama'}, Radius Absen GPS: ${activeBranch?.gps_radius_meters || 300}m`}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-4">
+                            {userRole !== 'superuser' && (
+                                <div className="hidden xl:flex items-center gap-5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+                                    <div>
+                                        <span className="text-xs text-slate-500 block">Omzet Lunas</span>
+                                        <span className="font-bold text-slate-900 tabular-nums">{formatRp(state.metrics?.branch_revenue)}</span>
+                                    </div>
+                                    <div className="h-7 w-px bg-slate-200" />
+                                    <div>
+                                        <span className="text-xs text-slate-500 block">Cucian Proses</span>
+                                        <span className="font-bold text-blue-700 tabular-nums">{inProcessCount} Nota</span>
+                                    </div>
+                                    <div className="h-7 w-px bg-slate-200" />
+                                    <div>
+                                        <span className="text-xs text-slate-500 block">Siap di Rak</span>
+                                        <span className="font-bold text-emerald-700 tabular-nums">{readyCount} Nota</span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {isDemo && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-xs font-medium text-slate-500 mr-1">Uji peran:</span>
+                                    {[
+                                        { r: 'owner', l: 'Pemilik' },
+                                        { r: 'cashier', l: 'Kasir' },
+                                        { r: 'production', l: 'Produksi' },
+                                        { r: 'courier', l: 'Kurir' },
+                                    ].map((item) => (
+                                        <button
+                                            key={item.r}
+                                            onClick={() => handleDemoRoleSwitch(item.r)}
+                                            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition border ${
+                                                userRole === item.r
+                                                    ? 'bg-blue-700 text-white border-blue-700'
+                                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                            }`}
+                                        >
+                                            {item.l}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Bar Peringatan Operasional: Overdue, Komplain Baju Hilang & Pengajuan Izin Menunggu ACC */}
+                    {userRole !== 'superuser' && (overdueCount > 0 || openComplaintsCount > 0 || (userRole === 'owner' && pendingLeaveCount > 0)) && (
+                        <div className="flex flex-wrap items-center gap-2.5 px-1">
+                            {overdueCount > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => openWindow('process', 'overdue')}
+                                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition"
+                                >
+                                    <Clock className="w-4 h-4" />
+                                    <span>{overdueCount} Cucian Terlambat (Overdue), Cek Sekarang</span>
+                                </button>
+                            )}
+                            {openComplaintsCount > 0 && userRole !== 'courier' && userRole !== 'production' && (
+                                <button
+                                    type="button"
+                                    onClick={() => openWindow('pickup_pay', 'complaints')}
+                                    className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition"
+                                >
+                                    <MessageSquareWarning className="w-4 h-4 text-rose-600" />
+                                    <span>{openComplaintsCount} Komplain atau Baju Hilang Aktif, Tindak Lanjuti</span>
+                                </button>
+                            )}
+                            {userRole === 'owner' && pendingLeaveCount > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => openWindow('payroll', 'overview')}
+                                    className="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition"
+                                >
+                                    <Users className="w-4 h-4 text-amber-600" />
+                                    <span>{pendingLeaveCount} Pengajuan Izin / Cuti Menunggu ACC</span>
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {subscriptionNotice && (
+                        <div
+                            className={`rounded-2xl border px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs ${
+                                subscriptionNotice.urgent ? 'bg-red-50 border-red-300 text-red-900' : 'bg-amber-50 border-amber-300 text-amber-900'
+                            }`}
+                        >
+                            <div className="flex items-start gap-3">
+                                <CreditCard className={`w-5 h-5 mt-0.5 shrink-0 ${subscriptionNotice.urgent ? 'text-red-600' : 'text-amber-600'}`} />
+                                <div>
+                                    <div className="font-semibold text-sm sm:text-base">{subscriptionNotice.title}</div>
+                                    <div className="text-sm opacity-90">{subscriptionNotice.text}</div>
+                                </div>
+                            </div>
+                            {subscriptionNotice.cta && (
+                                <button
+                                    type="button"
+                                    onClick={() => openWindow('billing')}
+                                    className={`px-4 py-2.5 rounded-xl font-semibold text-sm text-white transition ${
+                                        subscriptionNotice.urgent ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-700 hover:bg-blue-800'
+                                    }`}
+                                >
+                                    {subscriptionNotice.cta}
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Grid Ikon Aplikasi Desktop: Ringkas dengan ikon dominan & maksimal 4 kartu per baris */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                        {visibleApps.map((app) => {
+                            const Icon = app.icon;
+                            const badgeCount = app.badge ? app.badge(state) : 0;
+                            const isOpen = windows.some((w) => w.key === app.key);
+                            const hasOverdueChip = app.key === 'process' && overdueCount > 0;
+                            const hasComplaintChip = app.key === 'pickup_pay' && openComplaintsCount > 0;
+
+                            return (
+                                <button
+                                    key={app.key}
+                                    onClick={() => openWindow(app.key)}
+                                    className={`group relative bg-white hover:bg-slate-50/90 rounded-2xl p-4 sm:p-5 border transition-all text-left flex flex-col items-start gap-3.5 shadow-2xs hover:shadow-md ${
+                                        isOpen ? 'border-blue-700 ring-2 ring-blue-700/15' : 'border-slate-300/80 hover:border-slate-400'
+                                    }`}
+                                >
+                                    <div className="flex items-start justify-between w-full gap-2">
+                                        <div
+                                            className={`w-16 h-16 rounded-2xl border flex items-center justify-center transition group-hover:scale-105 ${app.iconBg}`}
+                                        >
+                                            <Icon className="w-9 h-9 sm:w-10 sm:h-10" strokeWidth={1.75} />
+                                        </div>
+
+                                        <div className="flex flex-col items-end gap-1">
+                                            {badgeCount > 0 && (
+                                                <span
+                                                    className={`min-w-[26px] h-[26px] px-2 rounded-lg text-white font-semibold text-xs flex items-center justify-center tabular-nums ${
+                                                        hasOverdueChip ? 'bg-red-600' : 'bg-blue-700'
+                                                    }`}
+                                                >
+                                                    {badgeCount}
+                                                </span>
+                                            )}
+                                            {hasOverdueChip && (
+                                                <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold">
+                                                    {overdueCount} Telat
+                                                </span>
+                                            )}
+                                            {hasComplaintChip && (
+                                                <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">
+                                                    {openComplaintsCount} Komplain
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div className="text-[15px] sm:text-base font-bold text-slate-900 leading-snug group-hover:text-blue-700 transition">
+                                            {app.title}
+                                        </div>
+                                        <div className="text-xs sm:text-[13px] text-slate-600 mt-1 leading-snug">{app.desc}</div>
+                                    </div>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            </main>
+
+            {/* JENDELA MODAL WINDOWS 11 (Besar, Lega & Stabil Tinggi Minimumnya) */}
+            {activeWindowObj && activeMeta && (
+                <div
+                    onClick={() => closeWindow(activeWindowObj.key)}
+                    className="fixed inset-0 bottom-15 z-40 bg-slate-900/35 flex items-center justify-center p-2 sm:p-4 lg:p-6 print:hidden"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className={`bg-white rounded-xl shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 flex flex-col overflow-hidden transition-all ${
+                            activeWindowObj.maximized
+                                ? 'w-full h-full max-w-none max-h-none rounded-none'
+                                : `w-[96vw] ${activeMeta.size || 'max-w-6xl min-h-[76vh]'} max-h-[88vh]`
+                        }`}
+                    >
+                        {/* Titlebar Asli Gaya Windows Desktop */}
+                        <div className="h-13 bg-[#F3F4F6] border-b border-slate-300 pl-5 pr-0 flex items-center justify-between shrink-0">
+                            <div className="flex items-center gap-3">
+                                <div className={`w-9 h-9 rounded-lg border flex items-center justify-center ${activeMeta.iconBg}`}>
+                                    <activeMeta.icon className="w-5 h-5" strokeWidth={2} />
+                                </div>
+                                <span className="font-bold text-slate-900 text-base lg:text-lg">{activeMeta.title}</span>
+                                <span className="hidden sm:inline text-xs sm:text-sm text-slate-500">{activeMeta.desc}</span>
+                            </div>
+
+                            <div className="flex items-center h-full">
+                                {activeWindowObj.key !== 'guide' && (
+                                    <button
+                                        onClick={() => openWindow('guide', activeWindowObj.key)}
+                                        className="h-full px-3.5 text-slate-700 hover:bg-slate-200 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition"
+                                    >
+                                        <HelpCircle className="w-4 h-4 text-blue-700" /> Panduan
+                                    </button>
+                                )}
+                                <button
+                                    onClick={() => toggleMinimize(activeWindowObj.key)}
+                                    title="Tunda ke Taskbar"
+                                    className="h-full w-12 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition"
+                                >
+                                    <Minus className="w-4 h-4" />
+                                </button>
+                                <button
+                                    onClick={() => toggleMaximize(activeWindowObj.key)}
+                                    title="Perbesar / Normal"
+                                    className="hidden sm:flex h-full w-12 items-center justify-center text-slate-600 hover:bg-slate-200 transition"
+                                >
+                                    <Maximize2 className="w-4 h-4" />
+                                </button>
+                                <button
+                                    onClick={() => closeWindow(activeWindowObj.key)}
+                                    title="Tutup Jendela"
+                                    className="h-full w-13 flex items-center justify-center text-slate-600 hover:bg-red-600 hover:text-white transition"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Body Jendela */}
+                        <div className="flex-1 overflow-y-auto p-5 sm:p-6 lg:p-8 bg-white select-text text-[15px] lg:text-base text-slate-800">
+                            {renderWindowBody(activeWindowObj.key)}
+                        </div>
+
+                        {/* Status Bar Footer Modal */}
+                        <div className="h-9 bg-[#F3F4F6] border-t border-slate-200 px-5 text-xs text-slate-500 flex items-center justify-between shrink-0">
+                            <span className="font-medium">KapanSaja Laundry · laundry.kapansaja.com</span>
+                            <span>
+                                {activeBranch && userRole !== 'superuser' ? `${activeBranch.name} · ` : ''}
+                                Tekan Esc untuk menutup
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* TASKBAR BAWAH WINDOWS 11 */}
+            <footer className="h-15 px-4 sm:px-6 bg-[#F3F4F6] border-t border-slate-300 text-slate-800 flex items-center justify-between z-50 text-sm print:hidden shrink-0">
+                <div className="flex items-center gap-3">
+                    <a href="/" className="flex items-center gap-2 pr-1" title="KapanSaja Laundry">
+                        <span className="w-9 h-9 rounded-lg bg-blue-700 text-white flex items-center justify-center font-bold text-xs">
+                            KS
+                        </span>
+                        <span className="hidden xl:inline font-mono text-xs font-semibold text-slate-600">
+                            laundry.kapansaja.com
+                        </span>
+                    </a>
+
+                    {userRole !== 'superuser' && (state.branches || []).length > 0 && (
+                        <div className="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-3 py-1.5">
+                            <Building2 className="w-4 h-4 text-blue-700" />
+                            <select
+                                value={state.active_branch_id}
+                                onChange={(e) => loadWorkspace(Number(e.target.value))}
+                                className="bg-transparent font-semibold text-slate-800 outline-none cursor-pointer"
+                            >
+                                {state.branches.map((b) => (
+                                    <option key={b.id} value={b.id}>
+                                        {b.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                </div>
+
+                {/* Jendela yang Sedang Aktif / Ditunda */}
+                <div className="flex items-center gap-1.5 overflow-x-auto px-2">
+                    {windows.map((w) => {
+                        const meta = DESKTOP_APPS.find((a) => a.key === w.key);
+                        if (!meta) return null;
+                        const Icon = meta.icon;
+                        const isCurrent = !w.minimized && activeWinKey === w.key;
+                        return (
+                            <button
+                                key={w.key}
+                                onClick={() => {
+                                    if (w.minimized) {
+                                        toggleMinimize(w.key);
+                                        setActiveWinKey(w.key);
+                                    } else if (activeWinKey === w.key) {
+                                        toggleMinimize(w.key);
+                                    } else {
+                                        setActiveWinKey(w.key);
+                                    }
+                                }}
+                                className={`relative px-3.5 py-1.5 rounded-lg font-medium flex items-center gap-2 border transition ${
+                                    isCurrent
+                                        ? 'bg-white border-slate-300 text-blue-700 font-semibold shadow-2xs'
+                                        : 'bg-slate-200/70 border-slate-300/70 text-slate-700 hover:bg-white'
+                                }`}
+                            >
+                                <Icon className="w-5 h-5 text-blue-700" />
+                                <span>{meta.title}</span>
+                                <span
+                                    className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 h-[3px] rounded-full ${
+                                        isCurrent ? 'w-5 bg-blue-700' : 'w-2 bg-slate-400'
+                                    }`}
+                                />
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* System Tray Kanan */}
+                <div className="flex items-center gap-3 shrink-0">
+                    {isDemo ? (
+                        <>
+                            <button
+                                onClick={handleResetDemo}
+                                className="px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-200 font-medium flex items-center gap-1"
+                            >
+                                <RotateCcw className="w-3.5 h-3.5" /> Reset
+                            </button>
+                            <a
+                                href="/register"
+                                className="px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold"
+                            >
+                                Daftar Gratis
+                            </a>
+                        </>
+                    ) : (
+                        <form method="POST" action="/logout">
+                            <input type="hidden" name="_token" value={document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''} />
+                            <button
+                                type="submit"
+                                className="px-3 py-1.5 rounded-lg text-slate-700 hover:bg-red-50 hover:text-red-700 font-medium flex items-center gap-1"
+                            >
+                                <LogOut className="w-3.5 h-3.5" /> Keluar
+                            </button>
+                        </form>
+                    )}
+
+                    <div className="hidden sm:block text-right pl-3 border-l border-slate-300 leading-tight tabular-nums">
+                        <div className="font-semibold text-slate-800 text-xs">{clock.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</div>
+                        <div className="text-[11px] text-slate-500">{clock.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' })}</div>
+                    </div>
+                </div>
+            </footer>
+
+            {toast && (
+                <div
+                    className={`fixed bottom-18 right-5 z-[95] max-w-md px-4 py-3 rounded-lg shadow-lg font-medium text-xs sm:text-sm border print:hidden ${
+                        toast.type === 'error'
+                            ? 'bg-red-50 text-red-900 border-red-300'
+                            : 'bg-slate-900 text-white border-slate-800'
+                    }`}
+                >
+                    {toast.msg}
+                </div>
+            )}
+
+            <ReceiptAndWaModal
+                order={receiptOrder}
+                tenant={state.tenant}
+                branch={activeBranch}
+                isDemo={isDemo}
+                onClose={() => setReceiptOrder(null)}
+            />
+        </div>
+    );
+}

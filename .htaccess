@@ -1,0 +1,50 @@
+
+<IfModule mod_rewrite.c>
+    Options -Indexes +FollowSymLinks
+    RewriteEngine On
+
+    # === BLOK FILE SENSITIF =========================================
+    <FilesMatch "^(\.env|\.git|composer\.(json|lock)|package\.json|artisan|phpunit\.xml|webpack\.mix\.js|vite\.config\.js)$">
+        Require all denied
+    </FilesMatch>
+    # Blok SEMUA dot-file kecuali .well-known (SSL challenge)
+    RewriteRule "(^|/)\.(?!well-known/)" - [F]
+
+    # === REDIRECT KE /public  ======================================
+    # SEMUA request diarahin ke public/, termasuk yang filenya ada di luar public/.
+    # Dulu pakai `!-f / !-d` -> file asli di luar public/ (storage/logs/laravel.log,
+    # script *.php di root, file export) ke-serve / ke-eksekusi langsung tanpa login.
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule ^(.*)$ public/$1 [L]
+
+    # Front controller
+    RewriteRule ^(/)?$ public/index.php [L]
+</IfModule>
+
+# ---------- OPSIONAL (tapi direkomendasikan) -----------------------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-XSS-Protection "1; mode=block"
+</IfModule>
+
+# DO NOT REMOVE THIS LINE AND THE LINES BELOW IPALLOWID:n2SdjeJD6B
+allow from 127.0.0.1
+# DO NOT REMOVE THIS LINE AND THE LINES ABOVE n2SdjeJD6B:IPALLOWID
+
+
+# DO NOT REMOVE THIS LINE AND THE LINES BELOW IPALLOWID:iM9T00iIID
+allow from 103.87.153.58
+# DO NOT REMOVE THIS LINE AND THE LINES ABOVE iM9T00iIID:IPALLOWID
+
+
+
+
+
+# DO NOT REMOVE THIS LINE AND THE LINES BELOW HOTLINKID:spHPU2abaq
+RewriteEngine on
+RewriteCond %{HTTP_REFERER} !^http(s)?://(www\.)?dumawarehouse.com/.*$      [NC]
+RewriteRule .*\.(mp3|psd|htm|avi|php|html|swf|exe|bmp|rar|zip|wma)$ https://dumawarehouse.com [R,NC]
+# DO NOT REMOVE THIS LINE AND THE LINES ABOVE spHPU2abaq:HOTLINKID
+

@@ -590,13 +590,12 @@ class WorkspaceApiController extends Controller
 
         // Kunci per tenant (bukan per user) agar brute-force PIN tidak bisa diakali dengan ganti akun staf.
         $pinThrottleKey = 'owner-pin:'.$tenant->id;
-        if (RateLimiter::tooManyAttempts($pinThrottleKey, 5)) {
+        // Hitung dulu secara atomik sebelum Hash::check, agar request paralel tidak lolos sebelum counter naik.
+        if (RateLimiter::hit($pinThrottleKey, 900) > 5) {
             abort(429, 'Terlalu banyak percobaan PIN salah. Coba lagi dalam '.(int) ceil(RateLimiter::availableIn($pinThrottleKey) / 60).' menit.');
         }
 
         if (! Hash::check($validated['owner_pin'], $tenant->owner_pin_hash)) {
-            RateLimiter::hit($pinThrottleKey, 900);
-
             AuditLog::create([
                 'tenant_id' => $tenant->id,
                 'branch_id' => $order->branch_id,

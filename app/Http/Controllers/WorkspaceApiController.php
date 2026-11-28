@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -587,7 +588,15 @@ class WorkspaceApiController extends Controller
             'reason' => ['required', 'string', 'min:4', 'max:200'],
         ]);
 
+        // Kunci per tenant (bukan per user) agar brute-force PIN tidak bisa diakali dengan ganti akun staf.
+        $pinThrottleKey = 'owner-pin:'.$tenant->id;
+        if (RateLimiter::tooManyAttempts($pinThrottleKey, 5)) {
+            abort(429, 'Terlalu banyak percobaan PIN salah. Coba lagi dalam '.(int) ceil(RateLimiter::availableIn($pinThrottleKey) / 60).' menit.');
+        }
+
         if (! Hash::check($validated['owner_pin'], $tenant->owner_pin_hash)) {
+            RateLimiter::hit($pinThrottleKey, 900);
+
             AuditLog::create([
                 'tenant_id' => $tenant->id,
                 'branch_id' => $order->branch_id,
@@ -603,6 +612,8 @@ class WorkspaceApiController extends Controller
                 'message' => 'PIN Owner salah! Percobaan pembatalan ini telah dicatat ke Log Keamanan Owner.',
             ], 403);
         }
+
+        RateLimiter::clear($pinThrottleKey);
 
         DB::transaction(function () use ($order, $validated, $user, $tenant) {
             if ($order->payment_status === 'paid' && $order->payment_method === 'cash') {
@@ -1093,27 +1104,34 @@ class WorkspaceApiController extends Controller
             'branch_id' => ['required', 'integer'],
         ]);
 
-        $customer->increment('deposit_balance_rp', $validated['amount_rp']);
-
         $user = $request->user();
-        AuditLog::create([
-            'tenant_id' => $user->tenant_id,
-            'branch_id' => $validated['branch_id'],
-            'actor_user_id' => $user->id,
-            'actor_name' => $user->name,
-            'action' => 'DEPOSIT_TOPUP',
-            'severity' => 'info',
-            'target_ref' => $customer->name,
-            'description' => 'Isi saldo deposit Rp '.number_format($validated['amount_rp'], 0, ',', '.')." via {$validated['payment_method']} untuk {$customer->name}.",
-        ]);
+        abort_unless(in_array($user->role, ['owner', 'admin_branch', 'cashier'], true), 403, 'Hanya Owner, Admin Cabang, atau Kasir yang dapat mengisi saldo deposit.');
+        $this->ensureTenantWritable(Tenant::findOrFail($user->tenant_id));
+        // Global scope tenant membuat cabang milik tenant lain ikut 404.
+        $branch = Branch::findOrFail($validated['branch_id']);
 
-        if ($validated['payment_method'] === 'cash') {
-            CashierShift::where('branch_id', $validated['branch_id'])
-                ->where('status', 'open')
-                ->latest()
-                ->first()
-                ?->increment('system_expected_cash', $validated['amount_rp']);
-        }
+        DB::transaction(function () use ($customer, $validated, $user, $branch) {
+            $customer->increment('deposit_balance_rp', $validated['amount_rp']);
+
+            AuditLog::create([
+                'tenant_id' => $user->tenant_id,
+                'branch_id' => $branch->id,
+                'actor_user_id' => $user->id,
+                'actor_name' => $user->name,
+                'action' => 'DEPOSIT_TOPUP',
+                'severity' => 'info',
+                'target_ref' => $customer->name,
+                'description' => 'Isi saldo deposit Rp '.number_format($validated['amount_rp'], 0, ',', '.')." via {$validated['payment_method']} untuk {$customer->name}.",
+            ]);
+
+            if ($validated['payment_method'] === 'cash') {
+                CashierShift::where('branch_id', $branch->id)
+                    ->where('status', 'open')
+                    ->latest()
+                    ->first()
+                    ?->increment('system_expected_cash', $validated['amount_rp']);
+            }
+        });
 
         return response()->json(['message' => 'Saldo deposit pelanggan berhasil ditambah!']);
     }

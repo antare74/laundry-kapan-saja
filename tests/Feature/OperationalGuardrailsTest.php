@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Attendance;
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -171,5 +173,78 @@ class OperationalGuardrailsTest extends TestCase
 
         $this->assertSame((int) $customer->deposit_balance_rp + 75000, (int) $customer->fresh()->deposit_balance_rp);
         $this->assertTrue(AuditLog::where('action', 'DEPOSIT_TOPUP')->where('actor_user_id', $this->cashier->id)->exists());
+    }
+
+    public function test_owner_pin_locks_after_five_wrong_attempts_even_with_correct_pin(): void
+    {
+        $order = $this->createOrder();
+
+        foreach (range(1, 5) as $attempt) {
+            $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/void", [
+                'owner_pin' => '0000',
+                'reason' => 'Coba tebak PIN',
+            ])->assertForbidden();
+        }
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/void", [
+            'owner_pin' => '1234',
+            'reason' => 'PIN benar tapi terkunci',
+        ])->assertStatus(429);
+
+        $this->assertNotSame('voided', $order->fresh()->process_status);
+    }
+
+    public function test_courier_cannot_top_up_deposit(): void
+    {
+        $courier = User::where('email', 'kurir@berkahlaundry.id')->firstOrFail();
+        $customer = Customer::where('tenant_id', $courier->tenant_id)->firstOrFail();
+
+        $this->actingAs($courier)->postJson("/api/workspace/customers/{$customer->id}/topup", [
+            'amount_rp' => 50000,
+            'payment_method' => 'cash',
+            'branch_id' => $this->branchId,
+        ])->assertForbidden();
+
+        $this->assertSame((int) $customer->deposit_balance_rp, (int) $customer->fresh()->deposit_balance_rp);
+    }
+
+    public function test_deposit_topup_rejects_branch_of_another_tenant(): void
+    {
+        $this->post('/register', [
+            'laundry_name' => 'Laundry Tetangga',
+            'owner_name' => 'Pak Tetangga',
+            'phone_wa' => '081900001111',
+            'email' => 'tetangga@laundry.id',
+            'password' => 'password123',
+            'owner_pin' => '4321',
+        ]);
+        auth()->logout();
+
+        $customer = Customer::where('tenant_id', $this->cashier->tenant_id)->firstOrFail();
+        $foreignBranch = Branch::withoutGlobalScopes()
+            ->where('tenant_id', User::where('email', 'tetangga@laundry.id')->value('tenant_id'))
+            ->firstOrFail();
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/customers/{$customer->id}/topup", [
+            'amount_rp' => 50000,
+            'payment_method' => 'cash',
+            'branch_id' => $foreignBranch->id,
+        ])->assertNotFound();
+
+        $this->assertSame((int) $customer->deposit_balance_rp, (int) $customer->fresh()->deposit_balance_rp);
+    }
+
+    public function test_suspended_tenant_cannot_top_up_deposit(): void
+    {
+        Tenant::whereKey($this->cashier->tenant_id)->update(['status' => 'suspended']);
+        $customer = Customer::where('tenant_id', $this->cashier->tenant_id)->firstOrFail();
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/customers/{$customer->id}/topup", [
+            'amount_rp' => 50000,
+            'payment_method' => 'cash',
+            'branch_id' => $this->branchId,
+        ])->assertStatus(402);
+
+        $this->assertSame((int) $customer->deposit_balance_rp, (int) $customer->fresh()->deposit_balance_rp);
     }
 }

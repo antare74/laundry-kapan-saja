@@ -62,7 +62,18 @@ class GoogleSsoTest extends TestCase
 
     public function test_login_page_offers_google_sign_in(): void
     {
+        config(['services.google.client_id' => 'test-client-id', 'services.google.client_secret' => 'test-secret']);
+
         $this->get('/login')->assertOk()->assertSee('Lanjut dengan Google');
+    }
+
+    public function test_google_sign_in_is_hidden_and_blocked_when_not_configured(): void
+    {
+        config(['services.google.client_id' => null, 'services.google.client_secret' => null]);
+
+        $this->get('/login')->assertOk()->assertDontSee('Lanjut dengan Google');
+        $this->get('/register')->assertOk()->assertDontSee('Daftar dengan Google');
+        $this->get('/auth/google')->assertRedirect(route('login'))->assertSessionHasErrors('email');
     }
 
     private function mockGoogleUser(string $id, string $email, string $name): void

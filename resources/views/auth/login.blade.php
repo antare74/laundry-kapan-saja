@@ -33,16 +33,19 @@
             </div>
         @endif
 
-        <a href="{{ route('auth.google') }}" class="mt-5 flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white py-3 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:bg-slate-50 active:translate-y-0">
-            <span class="grid size-6 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">G</span>
-            Lanjut dengan Google
-        </a>
+        {{-- Tombol disembunyikan bila OAuth Google belum dikonfigurasi agar tidak berujung error 400 di Google. --}}
+        @if (config('services.google.client_id'))
+            <a href="{{ route('auth.google') }}" class="mt-5 flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white py-3 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:bg-slate-50 active:translate-y-0">
+                <span class="grid size-6 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">G</span>
+                Lanjut dengan Google
+            </a>
 
-        <div class="mt-4 flex items-center gap-3 text-xs text-slate-400">
-            <span class="h-px flex-1 bg-slate-200"></span>
-            atau pakai email
-            <span class="h-px flex-1 bg-slate-200"></span>
-        </div>
+            <div class="mt-4 flex items-center gap-3 text-xs text-slate-400">
+                <span class="h-px flex-1 bg-slate-200"></span>
+                atau pakai email
+                <span class="h-px flex-1 bg-slate-200"></span>
+            </div>
+        @endif
 
         <form method="POST" action="/login" class="mt-4 space-y-4">
             @csrf

@@ -1547,7 +1547,7 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                 <p className="text-xs text-slate-500">Geser kartu antar kolom, atau gunakan tombol Lanjut di kartu.</p>
             </div>
 
-            <div className="flex gap-4 overflow-x-auto pb-3 lg:overflow-visible">
+            <div className="flex gap-4 overflow-x-auto pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
                 {BOARD_COLUMNS.map((column, columnIndex) => {
                     const columnOrders = sortedOrders(visibleOrders.filter((o) => column.statuses.includes(o.process_status)));
                     const isDropTarget = dragOverColumn === column.id;
@@ -1562,25 +1562,25 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                             }}
                             onDragLeave={() => setDragOverColumn((current) => (current === column.id ? null : current))}
                             onDrop={(event) => handleDrop(event, column, columnIndex)}
-                            className={`flex w-[280px] shrink-0 flex-col rounded-2xl border p-3 transition lg:w-auto lg:flex-1 ${
+                            className={`flex w-[280px] shrink-0 flex-col rounded-2xl border p-3 transition lg:w-full lg:min-w-0 ${
                                 isDropTarget
                                     ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/30'
                                     : 'border-slate-200 bg-slate-50/80'
                             }`}
                         >
                             <header className="mb-3 flex items-center justify-between gap-2 px-1">
-                                <div className="flex items-center gap-2">
-                                    <span className={`size-2.5 rounded-full ${column.dot}`} aria-hidden="true" />
-                                    <h3 className="font-semibold text-slate-900">{column.title}</h3>
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <span className={`size-2.5 shrink-0 rounded-full ${column.dot}`} aria-hidden="true" />
+                                    <h3 className="truncate font-semibold text-slate-900">{column.title}</h3>
                                 </div>
-                                <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-600 border border-slate-200">
+                                <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-600 border border-slate-200">
                                     {columnOrders.length}
                                 </span>
                             </header>
 
-                            <div className="min-h-[140px] space-y-3">
+                            <div className="flex flex-1 flex-col space-y-3 min-h-[180px]">
                                 {columnOrders.length === 0 && (
-                                    <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
+                                    <div className="flex flex-1 min-h-[180px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/40 p-5 text-center text-xs text-slate-500">
                                         Belum ada cucian
                                     </div>
                                 )}

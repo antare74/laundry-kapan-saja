@@ -39,6 +39,68 @@
     height: 1.125rem;
 }
 
+/*
+ * Tombol & ikon di dalam jendela dibuat lebih kontras. Ditaruh di layer utilities dengan :where() supaya
+ * specificity-nya rendah: tetap menimpa warna dasar (bg-white, border-slate-300), tapi kalah dari
+ * hover:/focus: milik komponen, jadi efek hover tetap jalan.
+ */
+@layer utilities {
+    /* Ikon sedikit lebih tebal agar terbaca. */
+    :where(.window-panel) svg.lucide {
+        stroke-width: 2.25;
+    }
+
+    :where(.window-panel) svg.lucide.text-slate-400 {
+        color: var(--color-slate-500);
+    }
+
+    /* Tombol utama berwarna solid: beri bayangan agar terlihat timbul & bisa diklik. */
+    :where(.window-panel) button:is(.bg-blue-700, .bg-blue-600, .bg-emerald-600, .bg-red-600, .bg-rose-600) {
+        box-shadow:
+            0 1px 2px rgb(15 23 42 / 0.12),
+            0 4px 10px -3px rgb(15 23 42 / 0.3);
+    }
+
+    /* Tombol sekunder putih bergaris tipis: garis & teks lebih tegas, ikon diberi aksen biru. */
+    :where(.window-panel) button.bg-white:is(.border-slate-200, .border-slate-300) {
+        border-color: var(--color-slate-400);
+        color: var(--color-slate-800);
+        font-weight: 600;
+        box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+    }
+
+    :where(.window-panel) button.bg-white:is(.border-slate-200, .border-slate-300) svg.lucide:not([class*='text-']) {
+        color: var(--color-blue-700);
+    }
+
+    /* Tombol hapus/tolak: garis merah lebih jelas, tanpa mengalahkan tombol utama. */
+    :where(.window-panel) button:is(.border-red-200, .border-rose-200) {
+        border-color: var(--color-red-400);
+        color: var(--color-red-700);
+    }
+
+    /* Tombol berwarna lembut (biru/hijau/kuning): garis & teks lebih pekat. */
+    :where(.window-panel) button.border-blue-200 {
+        border-color: var(--color-blue-400);
+        color: var(--color-blue-800);
+    }
+
+    :where(.window-panel) button:is(.border-emerald-200, .border-emerald-300) {
+        border-color: var(--color-emerald-500);
+        color: var(--color-emerald-900);
+    }
+
+    :where(.window-panel) button.border-amber-200 {
+        border-color: var(--color-amber-400);
+        color: var(--color-amber-900);
+    }
+
+    /* Tombol teks abu (mis. "Batal") terlalu pucat di layar kasir. */
+    :where(.window-panel) button:is(.text-slate-400, .text-slate-500) {
+        color: var(--color-slate-700);
+    }
+}
+
 @layer components {
     .hero-scene {
         perspective: 1500px;

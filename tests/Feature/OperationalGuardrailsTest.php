@@ -228,6 +228,62 @@ class OperationalGuardrailsTest extends TestCase
         $this->assertSame($this->cashier->name, $history[0]['actor']['name']);
     }
 
+    public function test_ledger_counts_deposit_cash_at_topup_not_again_at_payment(): void
+    {
+        $order = $this->createOrder();
+        $before = $this->actingAs($this->owner)->getJson('/api/workspace/reports/ledger')->assertOk()->json();
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/customers/{$order->customer_id}/topup", [
+            'amount_rp' => 1000000,
+            'payment_method' => 'cash',
+            'branch_id' => $this->branchId,
+        ])->assertOk();
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/pay", ['payment_method' => 'deposit_rp'])->assertOk();
+
+        $after = $this->actingAs($this->owner)->getJson('/api/workspace/reports/ledger')->assertOk()->json();
+        $total = (int) $order->total_amount;
+
+        // Omzet tetap mengakui nota, kolom Deposit terisi (bukan "lainnya").
+        $this->assertSame($total, $after['summary']['paid_revenue'] - $before['summary']['paid_revenue']);
+        $this->assertSame($total, $after['by_payment_method']['deposit'] - $before['by_payment_method']['deposit']);
+        $this->assertSame($before['by_payment_method']['other'], $after['by_payment_method']['other']);
+
+        // Arus kas hanya bertambah sebesar uang top-up, pembayaran pakai deposit tidak dihitung dua kali.
+        $this->assertSame(1000000, $after['summary']['net_cashflow'] - $before['summary']['net_cashflow']);
+        $mutationIds = array_column($after['mutations'], 'id');
+        $this->assertNotContains("ord-{$order->id}", $mutationIds);
+        $this->assertContains('deposit_topup', array_column($after['mutations'], 'source'));
+    }
+
+    public function test_customer_search_reaches_beyond_bootstrap_list_within_own_tenant_only(): void
+    {
+        Customer::insert(collect(range(1, 205))->map(fn (int $i) => [
+            'tenant_id' => $this->cashier->tenant_id,
+            'name' => sprintf('Aa Pelanggan %03d', $i),
+            'phone_wa' => '0812'.str_pad((string) $i, 8, '0', STR_PAD_LEFT),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ])->all());
+        $hidden = Customer::create(['tenant_id' => $this->cashier->tenant_id, 'name' => 'Zulaikha Terakhir', 'phone_wa' => '081299990000']);
+
+        $bootstrapIds = array_column($this->actingAs($this->cashier)->getJson('/api/workspace/bootstrap')->json('customers'), 'id');
+        $this->assertNotContains($hidden->id, $bootstrapIds);
+
+        $found = $this->actingAs($this->cashier)->getJson('/api/workspace/customers/search?q=zulaikha')->assertOk()->json('customers');
+        $this->assertSame([$hidden->id], array_column($found, 'id'));
+
+        $this->post('/register', [
+            'laundry_name' => 'Laundry Tetangga',
+            'owner_name' => 'Pak Tetangga',
+            'phone_wa' => '081900001111',
+            'email' => 'tetangga@laundry.id',
+            'password' => 'password123',
+            'owner_pin' => '4321',
+        ]);
+        $otherOwner = User::where('email', 'tetangga@laundry.id')->firstOrFail();
+        $this->actingAs($otherOwner)->getJson('/api/workspace/customers/search?q=zulaikha')->assertOk()->assertJsonCount(0, 'customers');
+    }
+
     public function test_deposit_history_is_hidden_from_courier(): void
     {
         $courier = User::where('email', 'kurir@berkahlaundry.id')->firstOrFail();

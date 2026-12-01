@@ -7,9 +7,10 @@ use App\Http\Controllers\SuperuserApiController;
 use App\Http\Controllers\WorkspaceApiController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman Publik, Mode Demo Tanpa Login (0% DB Hit), & Tracking Nota Pelanggan
+// Halaman Publik, Mode Demo Tanpa Login (0% DB Hit), Landing Page Per Laundry, & Tracking Nota Pelanggan
 Route::get('/', [PublicController::class, 'landing'])->name('landing');
 Route::get('/demo', [PublicController::class, 'demo'])->name('demo');
+Route::get('/l/{slug}', [PublicController::class, 'tenantLanding'])->name('tenant.landing');
 Route::get('/nota/{token}', [PublicController::class, 'publicTracking'])->name('public.receipt');
 Route::post('/nota/{token}/feedback', [PublicController::class, 'submitPublicFeedback'])
     ->middleware('throttle:10,1')
@@ -53,6 +54,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/packages/{package}/update', [WorkspaceApiController::class, 'updatePackage']);
         Route::post('/packages/{package}/delete', [WorkspaceApiController::class, 'deletePackage']);
         Route::post('/customers', [WorkspaceApiController::class, 'storeCustomer']);
+        Route::get('/customers/search', [WorkspaceApiController::class, 'searchCustomers']);
         Route::post('/customers/{customer}/update', [WorkspaceApiController::class, 'updateCustomer']);
         Route::post('/customers/{customer}/delete', [WorkspaceApiController::class, 'deleteCustomer']);
         Route::post('/customers/{customer}/topup', [WorkspaceApiController::class, 'topupCustomerDeposit']);

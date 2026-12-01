@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     AlertTriangle,
     Plus,
@@ -29,6 +29,44 @@ const CUSTOM_NOTE_PRESETS = [
     'Lipat saja tanpa hanger',
 ];
 
+const CUSTOMER_BOOTSTRAP_LIMIT = 200;
+
+/**
+ * Bootstrap hanya mengirim 200 pelanggan. Kalau daftarnya terpotong, pelanggan sisanya dicari ke server
+ * lalu digabung ke daftar lokal; toko kecil & mode demo tetap murni pencarian lokal.
+ */
+function useCustomersWithRemoteSearch(service, customers, query) {
+    const [remoteCustomers, setRemoteCustomers] = useState([]);
+    const q = query.trim();
+    const isTruncated = customers.length >= CUSTOMER_BOOTSTRAP_LIMIT;
+
+    useEffect(() => {
+        if (!isTruncated || q.length < 2) {
+            // Kembalikan state yang sama bila sudah kosong agar tidak memicu render ulang tanpa henti.
+            setRemoteCustomers((prev) => (prev.length ? [] : prev));
+            return undefined;
+        }
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            try {
+                const res = await service.searchCustomers(q);
+                if (!cancelled) {
+                    setRemoteCustomers(res.customers || []);
+                }
+            } catch {
+                // Pencarian lokal tetap berjalan bila server gagal.
+            }
+        }, 300);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [service, q, isTruncated, customers]);
+
+    const localIds = new Set(customers.map((c) => Number(c.id)));
+    return [...customers, ...remoteCustomers.filter((c) => !localIds.has(Number(c.id)))];
+}
+
 export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceipt, onOpenWindow }) {
     const packages = (state.packages || []).filter((p) => p.is_active !== false);
     const customers = state.customers || [];
@@ -38,6 +76,9 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
     const [customerId, setCustomerId] = useState('');
     const [custSearch, setCustSearch] = useState('');
     const [custDropdownOpen, setCustDropdownOpen] = useState(false);
+    // Pelanggan hasil pencarian server hilang dari daftar begitu kotak cari dikosongkan, jadi simpan yang dipilih.
+    const [pickedCustomer, setPickedCustomer] = useState(null);
+    const searchableCustomers = useCustomersWithRemoteSearch(service, customers, custSearch);
     const [newCust, setNewCust] = useState({ name: '', phone: '', address: '', notes: '' });
     const [pkgFilter, setPkgFilter] = useState('all');
     const [orderType, setOrderType] = useState('walkin');
@@ -71,9 +112,10 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
 
     const selectedCustomer = custMode === 'existing'
         ? customers.find((c) => Number(c.id) === Number(customerId))
+            ?? (Number(pickedCustomer?.id) === Number(customerId) ? pickedCustomer : null)
         : null;
 
-    const filteredCustomers = customers.filter((c) => {
+    const filteredCustomers = searchableCustomers.filter((c) => {
         const q = custSearch.trim().toLowerCase();
         if (!q) return true;
         return (
@@ -291,6 +333,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                                                         onMouseDown={(e) => {
                                                             e.preventDefault();
                                                             setCustomerId(c.id);
+                                                            setPickedCustomer(c);
                                                             setCustSearch('');
                                                             setCustDropdownOpen(false);
                                                         }}
@@ -1981,7 +2024,8 @@ export function CustomersWindow({ state, service, notify, reload }) {
     const [form, setForm] = useState({ name: '', phone_wa: '', address: '', permanent_notes: '', is_b2b: false });
 
     const customers = state.customers || [];
-    const filteredCustomers = customers.filter((c) => {
+    const searchableCustomers = useCustomersWithRemoteSearch(service, customers, search);
+    const filteredCustomers = searchableCustomers.filter((c) => {
         const q = search.trim().toLowerCase();
         if (!q) return true;
         return (

@@ -20,6 +20,9 @@ import {
     Download,
     ArrowDownLeft,
     ArrowUpRight,
+    Globe,
+    Copy,
+    ExternalLink,
 } from 'lucide-react';
 import { formatRp, localDateStr } from '../services/dataAdapter';
 import { GojekPinPicker } from '../components/GojekStyleMap';
@@ -2290,6 +2293,13 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
         name: state.tenant?.name || '',
         owner_name: state.tenant?.owner_name || '',
         phone_wa: state.tenant?.phone_wa || '',
+        slug: state.tenant?.slug || '',
+        tagline: state.tenant?.tagline || '',
+        about_text: state.tenant?.about_text || '',
+        operating_hours: state.tenant?.operating_hours || '',
+        instagram_handle: state.tenant?.instagram_handle || '',
+        accent_color: state.tenant?.accent_color || 'blue',
+        landing_enabled: state.tenant?.landing_enabled !== false,
         owner_pin: '',
         parfum_options: state.tenant?.parfum_options?.length
             ? [...state.tenant.parfum_options]
@@ -2310,13 +2320,32 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                 name: state.tenant.name || '',
                 owner_name: state.tenant.owner_name || '',
                 phone_wa: state.tenant.phone_wa || '',
+                slug: state.tenant.slug || '',
+                tagline: state.tenant.tagline || '',
+                about_text: state.tenant.about_text || '',
+                operating_hours: state.tenant.operating_hours || '',
+                instagram_handle: state.tenant.instagram_handle || '',
+                accent_color: state.tenant.accent_color || 'blue',
+                landing_enabled: state.tenant.landing_enabled !== false,
                 owner_pin: '',
                 parfum_options: state.tenant.parfum_options?.length
                     ? [...state.tenant.parfum_options]
                     : ['Sakura Fresh', 'Sakura Lembut', 'Akasia Strong', 'Downy Mistik', 'Tanpa Parfum'],
             });
         }
-    }, [state.tenant?.name, state.tenant?.owner_name, state.tenant?.phone_wa, JSON.stringify(state.tenant?.parfum_options || [])]);
+    }, [
+        state.tenant?.name,
+        state.tenant?.owner_name,
+        state.tenant?.phone_wa,
+        state.tenant?.slug,
+        state.tenant?.tagline,
+        state.tenant?.about_text,
+        state.tenant?.operating_hours,
+        state.tenant?.instagram_handle,
+        state.tenant?.accent_color,
+        state.tenant?.landing_enabled,
+        JSON.stringify(state.tenant?.parfum_options || []),
+    ]);
 
     const branches = state.branches || [];
     const activeBranchesCount = branches.filter((b) => b.is_active !== false).length;
@@ -2400,6 +2429,13 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                 name: tForm.name,
                 owner_name: tForm.owner_name,
                 phone_wa: tForm.phone_wa,
+                slug: tForm.slug,
+                tagline: tForm.tagline,
+                about_text: tForm.about_text,
+                operating_hours: tForm.operating_hours,
+                instagram_handle: tForm.instagram_handle,
+                accent_color: tForm.accent_color,
+                landing_enabled: Boolean(tForm.landing_enabled),
                 owner_pin: tForm.owner_pin ? tForm.owner_pin : null,
                 parfum_options: tForm.parfum_options,
             });
@@ -2845,8 +2881,140 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                         </div>
                     </div>
 
+                    <div className="space-y-3.5 border-t border-slate-200 pt-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div className="flex items-center gap-2 font-bold text-slate-900 text-sm sm:text-base">
+                                    <Globe className="w-4 h-4 text-blue-700" />
+                                    <span>Landing Page Khusus Laundry</span>
+                                </div>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    Halaman publik berisi profil, daftar harga paket, pilihan parfum, dan lokasi cabang untuk dibagikan ke pelanggan.
+                                </p>
+                            </div>
+                            <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(tForm.landing_enabled)}
+                                    onChange={(e) => setTForm({ ...tForm, landing_enabled: e.target.checked })}
+                                    className="rounded border-slate-300 text-blue-700"
+                                />
+                                <span>Aktifkan Halaman Publik</span>
+                            </label>
+                        </div>
+
+                        {tForm.slug && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs sm:text-sm">
+                                <div className="truncate font-mono text-blue-900">
+                                    {typeof window !== 'undefined' ? `${window.location.origin}/l/${tForm.slug}` : `/l/${tForm.slug}`}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const url = `${window.location.origin}/l/${tForm.slug}`;
+                                            navigator.clipboard?.writeText(url);
+                                            notify('Link landing page disalin ke clipboard!');
+                                        }}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+                                    >
+                                        <Copy className="w-3.5 h-3.5" /> Salin Link
+                                    </button>
+                                    {state.tenant?.slug && (
+                                        <a
+                                            href={`/l/${state.tenant.slug}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 rounded-lg bg-blue-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-800"
+                                        >
+                                            <ExternalLink className="w-3.5 h-3.5" /> Buka
+                                        </a>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="grid sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label className="block text-xs text-slate-500 mb-1">Slug URL Halaman (huruf kecil &amp; tanda hubung)</label>
+                                <input
+                                    value={tForm.slug}
+                                    onChange={(e) => setTForm({ ...tForm, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })}
+                                    placeholder="misal: berkah-bersih-laundry"
+                                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white font-mono text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs text-slate-500 mb-1">Jam Operasional</label>
+                                <input
+                                    value={tForm.operating_hours}
+                                    onChange={(e) => setTForm({ ...tForm, operating_hours: e.target.value })}
+                                    placeholder="misal: Setiap Hari · 07.00 – 21.00 WIB"
+                                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs text-slate-500 mb-1">Tagline Singkat</label>
+                                <input
+                                    value={tForm.tagline}
+                                    onChange={(e) => setTForm({ ...tForm, tagline: e.target.value })}
+                                    placeholder="misal: Cucian Bersih, Wangi Tahan Lama & Cepat"
+                                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs text-slate-500 mb-1">Username Instagram (Opsional)</label>
+                                <input
+                                    value={tForm.instagram_handle}
+                                    onChange={(e) => setTForm({ ...tForm, instagram_handle: e.target.value })}
+                                    placeholder="misal: @berkahbersih.laundry"
+                                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs text-slate-500 mb-1">Deskripsi Tentang Laundry</label>
+                            <textarea
+                                rows={2}
+                                value={tForm.about_text}
+                                onChange={(e) => setTForm({ ...tForm, about_text: e.target.value })}
+                                placeholder="Ceritakan keunggulan laundry Anda (mesin modern, setrika uap, antar-jemput gratis, dll.)"
+                                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-xs text-slate-500 mb-1.5">Warna Tema Halaman</label>
+                            <div className="flex flex-wrap gap-2">
+                                {[
+                                    { id: 'blue', label: 'Biru', dot: 'bg-blue-700' },
+                                    { id: 'emerald', label: 'Hijau Emerald', dot: 'bg-emerald-700' },
+                                    { id: 'violet', label: 'Ungu Violet', dot: 'bg-violet-700' },
+                                    { id: 'amber', label: 'Kuning Amber', dot: 'bg-amber-600' },
+                                    { id: 'rose', label: 'Merah Rose', dot: 'bg-rose-600' },
+                                    { id: 'slate', label: 'Hitam Slate', dot: 'bg-slate-900' },
+                                ].map((c) => (
+                                    <button
+                                        key={c.id}
+                                        type="button"
+                                        onClick={() => setTForm({ ...tForm, accent_color: c.id })}
+                                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition ${
+                                            tForm.accent_color === c.id
+                                                ? 'border-slate-900 bg-white text-slate-900 ring-2 ring-slate-900/15'
+                                                : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+                                        }`}
+                                    >
+                                        <span className={`size-3 rounded-full ${c.dot}`} />
+                                        {c.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
                     <button type="submit" className="px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm sm:text-base">
-                        Simpan Profil Toko & Parfum
+                        Simpan Profil Toko &amp; Landing Page
                     </button>
                 </form>
             ) : (
@@ -3410,6 +3578,11 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
                                 {formatRp(summary.net_cashflow)}
                             </div>
                             <div className="text-xs text-emerald-700 mt-1">Total {summary.orders_count} nota aktif ({summary.total_pieces} pcs)</div>
+                            {(summary.deposit_topup_total > 0 || summary.deposit_paid_revenue > 0) && (
+                                <div className="text-xs text-emerald-700 mt-0.5">
+                                    Isi deposit +{formatRp(summary.deposit_topup_total)} • Dibayar pakai deposit −{formatRp(summary.deposit_paid_revenue)}
+                                </div>
+                            )}
                         </div>
                         <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4">
                             <div className="text-amber-800 text-xs sm:text-sm">Piutang Belum Bayar</div>

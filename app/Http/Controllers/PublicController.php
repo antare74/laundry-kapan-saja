@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\Order;
+use App\Models\ServicePackage;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
 
@@ -29,6 +31,75 @@ class PublicController extends Controller
     {
         return view('workspace', [
             'mode' => 'auth',
+        ]);
+    }
+
+    /**
+     * Halaman Landing Page Publik Khusus Masing-Masing Laundry
+     */
+    public function tenantLanding(string $slug)
+    {
+        $tenant = Tenant::where('slug', $slug)->firstOrFail();
+
+        if (! $tenant->landing_enabled || $tenant->status === 'suspended') {
+            abort(404);
+        }
+
+        $branches = Branch::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('is_active', true)
+            ->orderByDesc('is_main')
+            ->orderBy('id')
+            ->get();
+
+        $packages = ServicePackage::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('is_active', true)
+            ->orderBy('category')
+            ->orderBy('price')
+            ->get();
+
+        $categoryLabels = [
+            'kiloan' => 'Laundry Kiloan',
+            'satuan' => 'Cuci Satuan',
+            'express' => 'Layanan Express',
+            'karpet' => 'Karpet & Bedcover',
+            'sepatu' => 'Sepatu & Tas',
+        ];
+
+        $packagesByCategory = $packages->groupBy(fn (ServicePackage $pkg) => strtolower((string) ($pkg->category ?: 'lainnya')))
+            ->map(fn ($items, $key) => [
+                'key' => $key,
+                'label' => $categoryLabels[$key] ?? ucfirst((string) $key),
+                'items' => $items,
+            ]);
+
+        $ratingRow = Order::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->whereNotNull('customer_rating')
+            ->selectRaw('COUNT(*) as total_reviews, AVG(customer_rating) as avg_rating')
+            ->first();
+
+        $mainBranch = $branches->first();
+        $primaryPhone = $tenant->phone_wa ?: $mainBranch?->phone_wa;
+        $waUrl = Tenant::formatWhatsappUrl(
+            $primaryPhone,
+            "Halo {$tenant->name}, saya ingin bertanya / pesan layanan laundry."
+        );
+
+        return view('tenant_landing', [
+            'tenant' => $tenant,
+            'branches' => $branches,
+            'mainBranch' => $mainBranch,
+            'packages' => $packages,
+            'packagesByCategory' => $packagesByCategory,
+            'parfums' => $tenant->parfumOptions(),
+            'palette' => $tenant->accentPalette(),
+            'waUrl' => $waUrl,
+            'ratingAvg' => $ratingRow && (int) $ratingRow->total_reviews > 0
+                ? round((float) $ratingRow->avg_rating, 1)
+                : null,
+            'ratingCount' => $ratingRow ? (int) $ratingRow->total_reviews : 0,
         ]);
     }
 

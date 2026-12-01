@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\CashierShift;
 use App\Models\Customer;
 use App\Models\Delivery;
+use App\Models\DepositTransaction;
 use App\Models\EmployeeLoan;
 use App\Models\Expense;
 use App\Models\Guide;
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class WorkspaceApiController extends Controller
 {
@@ -782,6 +784,19 @@ class WorkspaceApiController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'owner_name' => ['required', 'string', 'max:100'],
             'phone_wa' => ['nullable', 'string', 'max:30'],
+            'slug' => [
+                'nullable',
+                'string',
+                'max:80',
+                'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
+                Rule::unique('tenants', 'slug')->ignore($user->tenant_id),
+            ],
+            'tagline' => ['nullable', 'string', 'max:160'],
+            'about_text' => ['nullable', 'string', 'max:1000'],
+            'operating_hours' => ['nullable', 'string', 'max:100'],
+            'instagram_handle' => ['nullable', 'string', 'max:80'],
+            'accent_color' => ['nullable', 'in:blue,emerald,violet,amber,rose,slate'],
+            'landing_enabled' => ['nullable', 'boolean'],
             'owner_pin' => ['nullable', 'digits_between:4,6'],
             'parfum_options' => ['nullable', 'array', 'max:20'],
             'parfum_options.*' => ['string', 'max:60'],
@@ -793,6 +808,25 @@ class WorkspaceApiController extends Controller
             'owner_name' => $validated['owner_name'],
             'phone_wa' => $validated['phone_wa'] ?? $tenant->phone_wa,
         ];
+
+        if (! empty($validated['slug'])) {
+            $updates['slug'] = $validated['slug'];
+        }
+
+        foreach (['tagline', 'about_text', 'operating_hours', 'instagram_handle'] as $textField) {
+            if (array_key_exists($textField, $validated)) {
+                $val = trim((string) ($validated[$textField] ?? ''));
+                $updates[$textField] = $val !== '' ? $val : null;
+            }
+        }
+
+        if (! empty($validated['accent_color'])) {
+            $updates['accent_color'] = $validated['accent_color'];
+        }
+
+        if (array_key_exists('landing_enabled', $validated)) {
+            $updates['landing_enabled'] = (bool) $validated['landing_enabled'];
+        }
 
         if (! empty($validated['owner_pin'])) {
             $updates['owner_pin_hash'] = Hash::make($validated['owner_pin']);
@@ -1163,6 +1197,25 @@ class WorkspaceApiController extends Controller
         });
 
         return response()->json(['message' => 'Saldo deposit pelanggan berhasil ditambah!']);
+    }
+
+    /**
+     * Bootstrap hanya mengirim 200 pelanggan; pencarian ini menjangkau sisanya.
+     */
+    public function searchCustomers(Request $request)
+    {
+        abort_unless(in_array($request->user()->role, ['owner', 'admin_branch', 'cashier'], true), 403);
+
+        $validated = $request->validate(['q' => ['required', 'string', 'min:2', 'max:60']]);
+        $term = '%'.$validated['q'].'%';
+
+        return response()->json([
+            'customers' => Customer::where(function ($query) use ($term) {
+                $query->where('name', 'like', $term)
+                    ->orWhere('phone_wa', 'like', $term)
+                    ->orWhere('address', 'like', $term);
+            })->orderBy('name')->limit(30)->get(),
+        ]);
     }
 
     public function depositHistory(Request $request, Customer $customer)
@@ -2198,6 +2251,15 @@ class WorkspaceApiController extends Controller
             ->limit(150)
             ->get();
 
+        // Uang isi saldo deposit benar-benar diterima saat top-up, bukan saat saldonya dipakai bayar nota.
+        $depositTopups = DepositTransaction::with('customer:id,name')
+            ->where('type', 'topup')
+            ->when($branchFilter, fn ($q) => $q->where('branch_id', $branchFilter))
+            ->whereBetween('created_at', [$startAt, $endAt])
+            ->latest()
+            ->limit(500)
+            ->get();
+
         $paidOrders = $orders->filter(function (Order $o) use ($startAt, $endAt) {
             if ($o->payment_status !== 'paid' || $o->process_status === 'voided') {
                 return false;
@@ -2229,6 +2291,9 @@ class WorkspaceApiController extends Controller
         ];
         foreach ($paidOrders as $o) {
             $method = $o->payment_method ?: 'cash';
+            if ($method === 'deposit_rp') {
+                $method = 'deposit';
+            }
             if (array_key_exists($method, $byMethod)) {
                 $byMethod[$method] += (int) $o->total_amount;
             } else {
@@ -2250,8 +2315,13 @@ class WorkspaceApiController extends Controller
             ? $branches->where('id', $branchFilter)
             : $branches;
 
-        $branchBreakdown = $targetBranches->map(function (Branch $b) use ($paidOrders, $expenses, $paidPayrolls, $orders) {
+        // Nota yang dibayar pakai deposit bukan uang masuk baru (uangnya sudah dihitung saat top-up).
+        $cashPaidOrders = $paidOrders->where('payment_method', '!=', 'deposit_rp');
+
+        $branchBreakdown = $targetBranches->map(function (Branch $b) use ($paidOrders, $cashPaidOrders, $depositTopups, $expenses, $paidPayrolls, $orders) {
             $bRev = (int) $paidOrders->where('branch_id', $b->id)->sum('total_amount');
+            $bCashIn = (int) $cashPaidOrders->where('branch_id', $b->id)->sum('total_amount')
+                + (int) $depositTopups->where('branch_id', $b->id)->sum('amount_rp');
             $bExp = (int) $expenses->where('branch_id', $b->id)->sum('amount');
             $bPay = (int) $paidPayrolls->where('branch_id', $b->id)->sum('net_take_home_pay');
 
@@ -2261,7 +2331,7 @@ class WorkspaceApiController extends Controller
                 'paid_revenue' => $bRev,
                 'expenses_total' => $bExp,
                 'payroll_paid_total' => $bPay,
-                'net_cashflow' => $bRev - ($bExp + $bPay),
+                'net_cashflow' => $bCashIn - ($bExp + $bPay),
                 'orders_count' => $orders->where('branch_id', $b->id)->where('process_status', '!=', 'voided')->count(),
             ];
         })->values();
@@ -2277,7 +2347,7 @@ class WorkspaceApiController extends Controller
         $txMap = $transactions->keyBy('id');
 
         $rawMutations = [];
-        foreach ($paidOrders as $o) {
+        foreach ($cashPaidOrders as $o) {
             $effAt = $o->paid_at ?? $o->created_at;
             $rawMutations[] = [
                 'id' => "ord-{$o->id}",
@@ -2293,6 +2363,24 @@ class WorkspaceApiController extends Controller
                 'branch_name' => $branchMap->get($o->branch_id)?->name ?? 'Cabang',
                 'amount' => (int) $o->total_amount,
                 'order' => $txMap->get($o->id),
+            ];
+        }
+
+        foreach ($depositTopups as $t) {
+            $rawMutations[] = [
+                'id' => "dep-{$t->id}",
+                'type' => 'in',
+                'source' => 'deposit_topup',
+                'occurred_at' => $t->created_at->toIso8601String(),
+                'date' => $t->created_at->toDateString(),
+                'ref_code' => "DEP-{$t->id}",
+                'description' => 'Isi Saldo Deposit: '.($t->customer?->name ?? 'Pelanggan'),
+                'category_label' => 'Isi Saldo Deposit',
+                'payment_method' => $t->payment_method ?: 'cash',
+                'branch_id' => $t->branch_id,
+                'branch_name' => $branchMap->get($t->branch_id)?->name ?? 'Cabang',
+                'amount' => (int) $t->amount_rp,
+                'order' => null,
             ];
         }
 
@@ -2366,6 +2454,8 @@ class WorkspaceApiController extends Controller
         $mutationsDesc = array_reverse($rawMutations);
 
         $paidRevenue = (int) $paidOrders->sum('total_amount');
+        $depositTopupTotal = (int) $depositTopups->sum('amount_rp');
+        $depositPaidRevenue = $paidRevenue - (int) $cashPaidOrders->sum('total_amount');
         $expensesTotal = (int) $expenses->sum('amount');
         $payrollPaidTotal = (int) $paidPayrolls->sum('net_take_home_pay');
         $totalOut = $expensesTotal + $payrollPaidTotal;
@@ -2388,7 +2478,9 @@ class WorkspaceApiController extends Controller
                 'expenses_total' => $expensesTotal,
                 'payroll_paid_total' => $payrollPaidTotal,
                 'total_cash_out' => $totalOut,
-                'net_cashflow' => $paidRevenue - $totalOut,
+                'net_cashflow' => $paidRevenue - $depositPaidRevenue + $depositTopupTotal - $totalOut,
+                'deposit_topup_total' => $depositTopupTotal,
+                'deposit_paid_revenue' => $depositPaidRevenue,
                 'unpaid_receivables' => (int) $unpaidOrders->sum('total_amount'),
                 'voided_total' => (int) $voidedOrders->sum('total_amount'),
                 'voided_count' => $voidedOrders->count(),

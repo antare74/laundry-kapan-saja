@@ -853,6 +853,13 @@ export const demoSandboxService = {
             name: payload.name || current.name,
             owner_name: payload.owner_name || current.owner_name,
             phone_wa: payload.phone_wa ?? current.phone_wa,
+            slug: payload.slug || current.slug || 'simulasi-laundry',
+            tagline: payload.tagline ?? current.tagline ?? '',
+            about_text: payload.about_text ?? current.about_text ?? '',
+            operating_hours: payload.operating_hours ?? current.operating_hours ?? '',
+            instagram_handle: payload.instagram_handle ?? current.instagram_handle ?? '',
+            accent_color: payload.accent_color || current.accent_color || 'blue',
+            landing_enabled: payload.landing_enabled !== undefined ? Boolean(payload.landing_enabled) : (current.landing_enabled ?? true),
             owner_pin: payload.owner_pin ? String(payload.owner_pin) : current.owner_pin,
             parfum_options: cleanParfums.length > 0 ? cleanParfums : ['Sakura Fresh', 'Sakura Lembut', 'Akasia Strong', 'Downy Mistik', 'Tanpa Parfum'],
         };
@@ -1075,7 +1082,10 @@ export const demoSandboxService = {
             total_orders_count: 0,
         });
         if (Number(payload.topup_deposit_rp) > 0) {
-            await adjustDemoDeposit(id, Number(payload.topup_deposit_rp), 'topup', { notes: 'Saldo awal saat pelanggan didaftarkan' });
+            await adjustDemoDeposit(id, Number(payload.topup_deposit_rp), 'topup', {
+                branch_id: Number(payload.branch_id || 1),
+                notes: 'Saldo awal saat pelanggan didaftarkan',
+            });
         }
         return { message: 'Pelanggan baru disimpan!', customer: await db.customers.get(id) };
     },
@@ -1105,8 +1115,19 @@ export const demoSandboxService = {
     },
 
     async topupCustomerDeposit(customerId, payload) {
-        await adjustDemoDeposit(customerId, Number(payload.amount_rp), 'topup', { payment_method: payload.payment_method });
+        await adjustDemoDeposit(customerId, Number(payload.amount_rp), 'topup', {
+            payment_method: payload.payment_method,
+            branch_id: Number(payload.branch_id) || null,
+        });
         return { message: 'Top-up deposit berhasil!' };
+    },
+
+    async searchCustomers(query) {
+        const q = String(query).toLowerCase();
+        const rows = (await db.customers.toArray()).filter((c) =>
+            [c.name, c.phone_wa, c.address].some((v) => String(v || '').toLowerCase().includes(q))
+        );
+        return { customers: rows.slice(0, 30) };
     },
 
     async getDepositHistory(customerId) {
@@ -1697,6 +1718,11 @@ export const demoSandboxService = {
         const paidOrders = enrichedOrders.filter(
             (o) => o.payment_status === 'paid' && o.process_status !== 'voided' && inDate(o.paid_at || o.created_at)
         );
+        // Sama seperti server: uang deposit dihitung masuk saat top-up, bukan lagi saat dipakai bayar nota.
+        const cashPaidOrders = paidOrders.filter((o) => o.payment_method !== 'deposit_rp');
+        const depositTopups = (await db.deposit_transactions.toArray())
+            .filter((t) => t.type === 'topup' && inDate(t.created_at))
+            .filter((t) => !branchFilter || Number(t.branch_id) === branchFilter);
         const unpaidOrders = enrichedOrders.filter(
             (o) => ['unpaid', 'b2b_billed'].includes(o.payment_status) && o.process_status !== 'voided' && inDate(o.created_at)
         );
@@ -1704,7 +1730,7 @@ export const demoSandboxService = {
 
         const byMethod = { cash: 0, qris_toko: 0, transfer: 0, deposit: 0, other: 0 };
         for (const o of paidOrders) {
-            const m = o.payment_method || 'cash';
+            const m = o.payment_method === 'deposit_rp' ? 'deposit' : o.payment_method || 'cash';
             if (Object.prototype.hasOwnProperty.call(byMethod, m)) {
                 byMethod[m] += Number(o.total_amount || 0);
             } else {
@@ -1727,20 +1753,23 @@ export const demoSandboxService = {
             const bRev = paidOrders.filter((o) => Number(o.branch_id) === Number(b.id)).reduce((s, o) => s + Number(o.total_amount || 0), 0);
             const bExp = expenses.filter((e) => Number(e.branch_id) === Number(b.id)).reduce((s, e) => s + Number(e.amount || 0), 0);
             const bPay = paidPayrolls.filter((p) => Number(p.branch_id) === Number(b.id)).reduce((s, p) => s + Number(p.net_take_home_pay || 0), 0);
+            const bCashIn =
+                cashPaidOrders.filter((o) => Number(o.branch_id) === Number(b.id)).reduce((s, o) => s + Number(o.total_amount || 0), 0) +
+                depositTopups.filter((t) => Number(t.branch_id) === Number(b.id)).reduce((s, t) => s + Number(t.amount_rp || 0), 0);
             return {
                 branch_id: b.id,
                 branch_name: b.name,
                 paid_revenue: bRev,
                 expenses_total: bExp,
                 payroll_paid_total: bPay,
-                net_cashflow: bRev - (bExp + bPay),
+                net_cashflow: bCashIn - (bExp + bPay),
                 orders_count: enrichedOrders.filter((o) => Number(o.branch_id) === Number(b.id) && o.process_status !== 'voided').length,
             };
         });
 
         const txMap = new Map(enrichedOrders.map((o) => [Number(o.id), o]));
         const rawMutations = [];
-        for (const o of paidOrders) {
+        for (const o of cashPaidOrders) {
             const effAt = o.paid_at || o.created_at || new Date().toISOString();
             rawMutations.push({
                 id: `ord-${o.id}`,
@@ -1756,6 +1785,23 @@ export const demoSandboxService = {
                 branch_name: branches.find((b) => Number(b.id) === Number(o.branch_id))?.name || 'Cabang Demo',
                 amount: Number(o.total_amount || 0),
                 order: txMap.get(Number(o.id)) || null,
+            });
+        }
+        for (const t of depositTopups) {
+            rawMutations.push({
+                id: `dep-${t.id}`,
+                type: 'in',
+                source: 'deposit_topup',
+                occurred_at: t.created_at,
+                date: String(t.created_at).slice(0, 10),
+                ref_code: `DEP-${t.id}`,
+                description: `Isi Saldo Deposit: ${customers.find((c) => Number(c.id) === Number(t.customer_id))?.name || 'Pelanggan'}`,
+                category_label: 'Isi Saldo Deposit',
+                payment_method: t.payment_method || 'cash',
+                branch_id: t.branch_id,
+                branch_name: branches.find((b) => Number(b.id) === Number(t.branch_id))?.name || 'Cabang Demo',
+                amount: Number(t.amount_rp || 0),
+                order: null,
             });
         }
         for (const e of expenses) {
@@ -1816,6 +1862,8 @@ export const demoSandboxService = {
         const mutationsDesc = [...rawMutations].reverse();
 
         const paidRevenue = paidOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+        const depositTopupTotal = depositTopups.reduce((s, t) => s + Number(t.amount_rp || 0), 0);
+        const depositPaidRevenue = paidRevenue - cashPaidOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
         const expensesTotal = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
         const payrollPaidTotal = paidPayrolls.reduce((s, p) => s + Number(p.net_take_home_pay || 0), 0);
         const totalOut = expensesTotal + payrollPaidTotal;
@@ -1828,7 +1876,9 @@ export const demoSandboxService = {
                 expenses_total: expensesTotal,
                 payroll_paid_total: payrollPaidTotal,
                 total_cash_out: totalOut,
-                net_cashflow: paidRevenue - totalOut,
+                net_cashflow: paidRevenue - depositPaidRevenue + depositTopupTotal - totalOut,
+                deposit_topup_total: depositTopupTotal,
+                deposit_paid_revenue: depositPaidRevenue,
                 unpaid_receivables: unpaidOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0),
                 voided_total: voidedOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0),
                 voided_count: voidedOrders.length,

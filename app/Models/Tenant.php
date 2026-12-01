@@ -20,7 +20,99 @@ class Tenant extends Model
             'trial_ends_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
             'parfum_options_json' => 'array',
+            'landing_enabled' => 'boolean',
         ];
+    }
+
+    /**
+     * Format Indonesian phone number into a clickable wa.me URL.
+     */
+    public static function formatWhatsappUrl(?string $phone, ?string $message = null): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+        if ($digits === '' || $digits === null) {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+
+        $url = "https://wa.me/{$digits}";
+        if ($message !== null && $message !== '') {
+            $url .= '?text='.rawurlencode($message);
+        }
+
+        return $url;
+    }
+
+    /**
+     * Accent color palette classes for the tenant's public landing page.
+     *
+     * @return array<string, string>
+     */
+    public function accentPalette(): array
+    {
+        $palettes = [
+            'blue' => [
+                'badge' => 'bg-blue-50 text-blue-700 border-blue-200',
+                'button' => 'bg-blue-700 hover:bg-blue-800 text-white shadow-blue-700/25',
+                'soft_bg' => 'bg-blue-50',
+                'text' => 'text-blue-700',
+                'border' => 'border-blue-200',
+                'gradient' => 'from-blue-700 to-cyan-600',
+                'avatar' => 'bg-blue-700 text-white',
+            ],
+            'emerald' => [
+                'badge' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                'button' => 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-700/25',
+                'soft_bg' => 'bg-emerald-50',
+                'text' => 'text-emerald-700',
+                'border' => 'border-emerald-200',
+                'gradient' => 'from-emerald-700 to-teal-600',
+                'avatar' => 'bg-emerald-700 text-white',
+            ],
+            'violet' => [
+                'badge' => 'bg-violet-50 text-violet-700 border-violet-200',
+                'button' => 'bg-violet-700 hover:bg-violet-800 text-white shadow-violet-700/25',
+                'soft_bg' => 'bg-violet-50',
+                'text' => 'text-violet-700',
+                'border' => 'border-violet-200',
+                'gradient' => 'from-violet-700 to-indigo-600',
+                'avatar' => 'bg-violet-700 text-white',
+            ],
+            'amber' => [
+                'badge' => 'bg-amber-50 text-amber-800 border-amber-200',
+                'button' => 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/25',
+                'soft_bg' => 'bg-amber-50',
+                'text' => 'text-amber-700',
+                'border' => 'border-amber-200',
+                'gradient' => 'from-amber-600 to-orange-500',
+                'avatar' => 'bg-amber-600 text-white',
+            ],
+            'rose' => [
+                'badge' => 'bg-rose-50 text-rose-700 border-rose-200',
+                'button' => 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/25',
+                'soft_bg' => 'bg-rose-50',
+                'text' => 'text-rose-700',
+                'border' => 'border-rose-200',
+                'gradient' => 'from-rose-600 to-pink-600',
+                'avatar' => 'bg-rose-600 text-white',
+            ],
+            'slate' => [
+                'badge' => 'bg-slate-100 text-slate-800 border-slate-300',
+                'button' => 'bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/20',
+                'soft_bg' => 'bg-slate-100',
+                'text' => 'text-slate-800',
+                'border' => 'border-slate-300',
+                'gradient' => 'from-slate-900 to-slate-700',
+                'avatar' => 'bg-slate-900 text-white',
+            ],
+        ];
+
+        return $palettes[$this->accent_color ?? 'blue'] ?? $palettes['blue'];
     }
 
     public function parfumOptions(): array

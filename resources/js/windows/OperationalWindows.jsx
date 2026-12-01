@@ -456,7 +456,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                     )}
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-3 pt-5 border-t border-slate-200">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                             <label className="font-semibold text-slate-800 text-base lg:text-lg block">2. Pilih Paket Layanan</label>

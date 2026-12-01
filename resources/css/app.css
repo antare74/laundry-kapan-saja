@@ -17,6 +17,28 @@
     }
 }
 
+/*
+ * Jendela aplikasi dibaca lama oleh kasir & owner: naikkan teks dan ikon terkecil di dalam jendela saja,
+ * tanpa mengubah ratusan class di tiap komponen. Utility Tailwind membaca var ini, jadi cukup ditimpa di sini.
+ */
+.window-panel {
+    --text-xs: 0.875rem;
+    --text-xs--line-height: calc(1.25 / 0.875);
+    --text-sm: 0.9375rem;
+    --text-sm--line-height: calc(1.375 / 0.9375);
+}
+
+/* Di luar @layer agar menang atas utility w-3.5/h-3.5 bawaan komponen. */
+.window-panel svg.lucide:is(.w-3, .size-3, .w-3\.5, .size-3\.5) {
+    width: 1rem;
+    height: 1rem;
+}
+
+.window-panel svg.lucide:is(.w-4, .size-4) {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
 @layer components {
     .hero-scene {
         perspective: 1500px;

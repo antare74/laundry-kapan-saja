@@ -727,7 +727,7 @@ export default function DesktopOS({ mode }) {
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className={`bg-white shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 flex flex-col overflow-hidden transition-all ${
+                        className={`window-panel bg-white shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 flex flex-col overflow-hidden transition-all ${
                             activeWindowObj.maximized
                                 ? 'w-full h-full max-w-none max-h-none rounded-none'
                                 : `w-full h-full sm:h-auto sm:w-[96vw] ${activeMeta.size || 'sm:max-w-6xl sm:min-h-[76vh]'} sm:max-h-[88vh] rounded-none sm:rounded-xl`
@@ -782,7 +782,7 @@ export default function DesktopOS({ mode }) {
                         </div>
 
                         {/* Status Bar Footer Modal */}
-                        <div className="h-9 bg-[#F3F4F6] border-t border-slate-200 px-5 text-xs text-slate-500 flex items-center justify-between shrink-0">
+                        <div className="hidden sm:flex h-9 bg-[#F3F4F6] border-t border-slate-200 px-5 text-xs text-slate-500 items-center justify-between shrink-0">
                             <span className="font-medium">KapanSaja Laundry · laundry.kapansaja.com</span>
                             <span>
                                 {activeBranch && userRole !== 'superuser' ? `${activeBranch.name} · ` : ''}

@@ -60,7 +60,11 @@
 
             <div class="text-xs space-y-1.5 border-b border-slate-200 pb-4">
                 <div class="flex justify-between"><span class="text-slate-500">Pelanggan</span><span class="font-bold">{{ $order->customer?->name }}</span></div>
-                <div class="flex justify-between"><span class="text-slate-500">Jumlah Potong Wajib</span><span class="font-bold">{{ $order->total_pieces }} Pcs</span></div>
+                @if ($order->total_pieces)
+                    <div class="flex justify-between"><span class="text-slate-500">Jumlah Potong Wajib</span><span class="font-bold">{{ $order->total_pieces }} Pcs</span></div>
+                @else
+                    <div class="flex justify-between"><span class="text-slate-500">Jumlah Potong</span><span class="font-bold text-amber-700">Tidak dihitung saat diterima</span></div>
+                @endif
                 <div class="flex justify-between"><span class="text-slate-500">Pilihan Parfum</span><span class="font-semibold">{{ $order->parfum_choice }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">Estimasi Selesai</span><span class="font-semibold">{{ $order->due_at?->format('d M Y H:i') }}</span></div>
                 @if($order->precheck_condition_notes)

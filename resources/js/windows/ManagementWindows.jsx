@@ -24,7 +24,7 @@ import {
     Copy,
     ExternalLink,
 } from 'lucide-react';
-import { formatRp, localDateStr } from '../services/dataAdapter';
+import { formatPieces, formatRp, localDateStr } from '../services/dataAdapter';
 import { GojekPinPicker } from '../components/GojekStyleMap';
 
 const ID_WEEKDAYS_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -3421,7 +3421,7 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
                     tx.customer?.phone_wa || '-',
                     (tx.items || []).map((it) => `${it.package_name} (${it.qty} ${it.unit_type})`).join('; '),
                     tx.total_weight_kg || 0,
-                    tx.total_pieces || 0,
+                    tx.total_pieces ?? '',
                     tx.total_amount || 0,
                     tx.process_status === 'voided' ? 'VOID' : tx.payment_status,
                     tx.payment_method || '-',
@@ -3923,7 +3923,7 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
 
                                         <div className="text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-2 flex flex-wrap justify-between gap-2">
                                             <span>
-                                                {(tx.items || []).map((it) => `${it.package_name} (${it.qty} ${it.unit_type})`).join(', ') || `${tx.total_pieces} pcs`}
+                                                {(tx.items || []).map((it) => `${it.package_name} (${it.qty} ${it.unit_type})`).join(', ') || formatPieces(tx, 'pcs')}
                                             </span>
                                             <span>
                                                 Ongkir: {formatRp(tx.delivery_fee_amount)} • Diskon: {formatRp(tx.discount_amount)} • Parfum: {tx.parfum_choice}

@@ -53,6 +53,33 @@ class OperationalGuardrailsTest extends TestCase
         return Order::findOrFail($id);
     }
 
+    public function test_pieces_must_be_counted_unless_cashier_explicitly_skips_it(): void
+    {
+        $packageId = $this->actingAs($this->cashier)->getJson('/api/workspace/bootstrap')->json('packages.0.id');
+        $payload = [
+            'branch_id' => $this->branchId,
+            'new_customer_name' => 'Pak Buru-buru',
+            'new_customer_phone' => '081277778888',
+            'order_type' => 'walkin',
+            'parfum_choice' => 'Sakura Fresh',
+            'payment_status' => 'unpaid',
+            'items' => [['service_package_id' => $packageId, 'qty' => 5]],
+        ];
+
+        $this->actingAs($this->cashier)->postJson('/api/workspace/orders', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('total_pieces');
+
+        $id = $this->actingAs($this->cashier)->postJson('/api/workspace/orders', $payload + ['pieces_not_counted' => true, 'total_pieces' => 7])
+            ->assertCreated()
+            ->json('order.id');
+
+        $this->assertNull(Order::findOrFail($id)->total_pieces);
+        $this->get(route('public.receipt', Order::findOrFail($id)->public_tracking_token))
+            ->assertOk()
+            ->assertSee('Tidak dihitung saat diterima');
+    }
+
     public function test_order_cannot_be_handed_over_before_it_is_ready(): void
     {
         $order = $this->createOrder();

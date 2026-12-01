@@ -653,7 +653,7 @@ export const demoSandboxService = {
             invoice_code: invCode,
             public_tracking_token: `DEMO-${invCode}`,
             order_type: payload.order_type,
-            total_pieces: Number(payload.total_pieces),
+            total_pieces: payload.pieces_not_counted ? null : Number(payload.total_pieces),
             total_weight_kg: totalWeightKg,
             parfum_choice: payload.parfum_choice,
             rack_location: null,

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Printer, MessageCircle, Smartphone, Bluetooth, X, CheckCircle2 } from 'lucide-react';
-import { buildRawBtUrl, formatRp } from '../services/dataAdapter';
+import { buildRawBtUrl, formatPieces, formatRp } from '../services/dataAdapter';
 
 export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClose }) {
     const [tab, setTab] = useState('receipt');
@@ -15,7 +15,7 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
         `Terima kasih telah mencuci di *${tenant?.name || 'Laundry Kami'}* (${branch?.name || 'Outlet'}).`,
         '',
         `🧾 *No. Nota:* ${order.invoice_code}`,
-        `👕 *Jumlah Potong:* ${order.total_pieces} Pcs`,
+        `👕 *Jumlah Potong:* ${order.total_pieces ? formatPieces(order) : 'Tidak dihitung saat diterima'}`,
         `🌸 *Parfum:* ${order.parfum_choice}`,
         order.due_at
             ? `⏰ *Estimasi Selesai:* ${new Date(order.due_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}`
@@ -79,7 +79,7 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
                                 <div className="py-2 border-b border-dashed border-slate-400 space-y-0.5">
                                     <div>Nota   : {order.invoice_code}</div>
                                     <div>Plg    : {order.customer?.name}</div>
-                                    <div>Potong : {order.total_pieces} Pcs (Wajib Cek)</div>
+                                    <div>Potong : {order.total_pieces ? `${formatPieces(order)} (Wajib Cek)` : 'Tidak dihitung'}</div>
                                     <div>Parfum : {order.parfum_choice}</div>
                                     {order.due_at && (
                                         <div>

@@ -25,7 +25,7 @@ import {
     Archive,
     StickyNote,
 } from 'lucide-react';
-import { compressImageToWebP, formatRp, getDueInfo } from '../services/dataAdapter';
+import { compressImageToWebP, formatPieces, formatRp, getDueInfo } from '../services/dataAdapter';
 import { CourierRouteMap, GojekPinPicker } from '../components/GojekStyleMap';
 
 const CUSTOM_NOTE_PRESETS = [
@@ -89,6 +89,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
     const [pkgFilter, setPkgFilter] = useState('all');
     const [orderType, setOrderType] = useState('walkin');
     const [totalPieces, setTotalPieces] = useState('');
+    const [piecesNotCounted, setPiecesNotCounted] = useState(false);
     const [parfum, setParfum] = useState('Sakura Fresh');
     const [paymentStatus, setPaymentStatus] = useState('unpaid');
     const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -108,6 +109,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
         setNewCust({ name: '', phone: '', address: '', notes: '' });
         setOrderType('walkin');
         setTotalPieces('');
+        setPiecesNotCounted(false);
         setPaymentStatus('unpaid');
         setPaymentMethod('cash');
         setDiscount(0);
@@ -228,8 +230,8 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
             notify('Pilih jenis cucian terlebih dahulu.', 'error');
             return;
         }
-        if (!(Number(totalPieces) >= 1)) {
-            notify('Hitung dan isi Jumlah Potong cucian terlebih dahulu (wajib, agar tidak ada baju tertukar/hilang).', 'error');
+        if (!piecesNotCounted && !(Number(totalPieces) >= 1)) {
+            notify('Hitung dan isi Jumlah Potong cucian, atau centang "Tidak dihitung" bila memang tidak sempat menghitung.', 'error');
             return;
         }
         setSubmitting(true);
@@ -242,7 +244,8 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                 new_customer_address: custMode === 'new' ? newCust.address : null,
                 new_customer_notes: custMode === 'new' ? newCust.notes : null,
                 order_type: orderType,
-                total_pieces: Number(totalPieces),
+                total_pieces: piecesNotCounted ? null : Number(totalPieces),
+                pieces_not_counted: piecesNotCounted,
                 parfum_choice: parfum,
                 payment_status: orderType === 'b2b' ? 'b2b_billed' : paymentStatus,
                 payment_method: paymentMethod,
@@ -724,12 +727,24 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                             <input
                                 type="number"
                                 min="1"
-                                required
-                                value={totalPieces}
+                                required={!piecesNotCounted}
+                                disabled={piecesNotCounted}
+                                value={piecesNotCounted ? '' : totalPieces}
                                 onChange={(e) => setTotalPieces(e.target.value)}
-                                placeholder="Hitung dulu"
-                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
+                                placeholder={piecesNotCounted ? 'Tidak dihitung' : 'Hitung dulu'}
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold disabled:bg-slate-100 disabled:text-slate-500"
                             />
+                            <label className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">
+                                <input
+                                    type="checkbox"
+                                    checked={piecesNotCounted}
+                                    onChange={(e) => setPiecesNotCounted(e.target.checked)}
+                                />
+                                Tidak dihitung
+                            </label>
+                            {piecesNotCounted && (
+                                <p className="mt-1 text-xs text-amber-700">Di nota tertulis &ldquo;tidak dihitung&rdquo;, jadi laundry tidak menjamin jumlah potong.</p>
+                            )}
                         </div>
                         <div>
                             <div className="flex items-center justify-between mb-1">
@@ -917,7 +932,11 @@ export function PickupPayWindow({ state, service, notify, reload, onOpenReceipt,
         const willPay = order.payment_status === 'unpaid' || (order.payment_status === 'b2b_billed' && !markPickedUp);
         const question = [
             willPay ? `Terima pembayaran ${formatRp(order.total_amount)} via ${methodLabel} untuk nota ${order.invoice_code} (${name})?` : null,
-            markPickedUp ? `Serahkan ${order.total_pieces} potong cucian nota ${order.invoice_code} ke ${name}?` : null,
+            markPickedUp
+                ? order.total_pieces
+                    ? `Serahkan ${order.total_pieces} potong cucian nota ${order.invoice_code} ke ${name}?`
+                    : `Serahkan cucian nota ${order.invoice_code} ke ${name}? (Jumlah potong tidak dihitung saat diterima.)`
+                : null,
         ]
             .filter(Boolean)
             .join('\n');
@@ -1200,7 +1219,7 @@ export function PickupPayWindow({ state, service, notify, reload, onOpenReceipt,
                                             )}
                                         </div>
                                         <div className="text-xs sm:text-sm text-slate-600">
-                                            {o.total_pieces} Potong, <strong className="text-slate-900">{formatRp(o.total_amount)}</strong>, {' '}
+                                            {formatPieces(o, 'Potong')}, <strong className="text-slate-900">{formatRp(o.total_amount)}</strong>, {' '}
                                             <span className={o.payment_status === 'paid' ? 'text-emerald-600 font-semibold' : 'text-amber-700 font-semibold'}>
                                                 {o.payment_status === 'paid' ? 'Lunas' : o.payment_status === 'b2b_billed' ? 'Tagihan B2B' : 'Belum Bayar'}
                                             </span>
@@ -1649,7 +1668,7 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-600">
                                                 <span className="inline-flex items-center gap-1.5">
                                                     <Shirt className="size-3.5 shrink-0 text-slate-400" />
-                                                    {o.total_pieces} Potong
+                                                    {formatPieces(o, 'Potong')}
                                                 </span>
                                                 <span className="inline-flex items-center gap-1.5 min-w-0">
                                                     <Sparkles className="size-3.5 shrink-0 text-blue-500" />

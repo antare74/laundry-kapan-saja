@@ -259,6 +259,13 @@ export function localDateStr(date = new Date()) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/**
+ * total_pieces NULL = kasir sengaja memilih "tidak dihitung" saat menerima cucian.
+ */
+export function formatPieces(order, unit = 'Pcs') {
+    return order?.total_pieces ? `${order.total_pieces} ${unit}` : 'Tidak dihitung';
+}
+
 export function formatRp(num) {
     return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
 }
@@ -273,7 +280,7 @@ export function buildRawBtUrl(order, tenantName, branch) {
         '--------------------------------',
         `Nota   : ${order.invoice_code}`,
         `Plg    : ${order.customer?.name || 'Belum diisi'}`,
-        `Potong : ${order.total_pieces} Pcs | Parfum: ${order.parfum_choice}`,
+        `Potong : ${formatPieces(order)} | Parfum: ${order.parfum_choice}`,
         order.due_at ? `Target : ${new Date(order.due_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}` : null,
         '--------------------------------',
         ...(order.items || []).map(

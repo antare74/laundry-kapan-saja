@@ -72,6 +72,12 @@
                         <strong>Catatan Cek Kondisi Awal:</strong> {{ $order->precheck_condition_notes }}
                     </div>
                 @endif
+                @foreach($order->photos as $photo)
+                    <a href="{{ $photo->url }}" target="_blank" rel="noopener" class="block mt-2">
+                        <img src="{{ $photo->url }}" alt="Foto cucian saat diterima" loading="lazy" class="w-full max-h-64 object-cover rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-500">Foto cucian saat diterima</span>
+                    </a>
+                @endforeach
             </div>
 
             <div class="space-y-2 border-b border-slate-200 pb-4">

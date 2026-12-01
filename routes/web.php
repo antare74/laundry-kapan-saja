@@ -85,7 +85,6 @@ Route::middleware('auth')->group(function () {
 
         Route::post('/billing/invoices', [WorkspaceApiController::class, 'createSubscriptionInvoice']);
         Route::post('/billing/invoices/{invoice}/confirm', [WorkspaceApiController::class, 'confirmSubscriptionPayment']);
-        Route::post('/uploads/presign', [WorkspaceApiController::class, 'presignPhotoUpload']);
         Route::post('/impersonate/leave', [WorkspaceApiController::class, 'leaveImpersonation']);
     });
 

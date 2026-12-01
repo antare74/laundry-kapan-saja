@@ -115,8 +115,6 @@ export function createDataService(mode) {
             apiFetch(`/api/workspace/orders/${orderId}/complaints`, { method: 'POST', body: JSON.stringify(payload) }),
         resolveComplaint: (complaintId, payload) =>
             apiFetch(`/api/workspace/complaints/${complaintId}/resolve`, { method: 'POST', body: JSON.stringify(payload) }),
-        presignPhotoUpload: (payload) =>
-            apiFetch('/api/workspace/uploads/presign', { method: 'POST', body: JSON.stringify(payload) }),
         leaveImpersonation: () =>
             apiFetch('/api/workspace/impersonate/leave', { method: 'POST' }),
         getFinancialLedger: (params = {}) => {
@@ -237,6 +235,8 @@ export async function compressImageToWebP(file) {
                             blob,
                             sizeKb: Math.max(1, Math.round(blob.size / 1024)),
                             previewUrl: URL.createObjectURL(blob),
+                            // Dikirim bersama nota; server memeriksa ulang isinya.
+                            dataUrl: canvas.toDataURL('image/webp', 0.7),
                         });
                     },
                     'image/webp',

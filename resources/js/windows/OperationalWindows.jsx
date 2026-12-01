@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
     AlertTriangle,
+    Camera,
     Plus,
     Minus,
     Trash2,
@@ -210,11 +211,8 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
         if (!file) return;
         try {
             const compressed = await compressImageToWebP(file);
-            if (!isDemo && service.presignPhotoUpload) {
-                await service.presignPhotoUpload({ folder: 'temp-operational', filename: file.name });
-            }
             setPhotoInfo(compressed);
-            notify(`Foto cucian siap (${compressed.sizeKb} KB)`);
+            notify(`Foto cucian siap, ikut tersimpan saat nota disimpan (${compressed.sizeKb} KB)`);
         } catch (err) {
             notify(err.message, 'error');
         }
@@ -251,6 +249,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                 payment_method: paymentMethod,
                 discount_amount: Number(discount || 0),
                 precheck_condition_notes: precheckNotes,
+                checkin_photo: photoInfo?.dataUrl || null,
                 items: calcLines.map((l) => ({
                     service_package_id: l.service_package_id,
                     qty: l.rawQty,
@@ -580,7 +579,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                             </div>
                             <div className="flex items-center justify-between">
                                 <span className="text-slate-600">
-                                    {photoInfo ? `Foto tersimpan (${photoInfo.sizeKb} KB)` : 'Foto bukti pakaian masuk (opsional)'}
+                                    {photoInfo ? `Foto terlampir (${photoInfo.sizeKb} KB)` : 'Foto bukti pakaian masuk (opsional)'}
                                 </span>
                                 <label className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium cursor-pointer">
                                     Upload Foto
@@ -1233,6 +1232,17 @@ export function PickupPayWindow({ state, service, notify, reload, onOpenReceipt,
                                                     .join('')}
                                             </div>
                                         )}
+                                        {(o.photos || []).map((p, i) => (
+                                            <a
+                                                key={i}
+                                                href={p.url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
+                                            >
+                                                <Camera className="w-3.5 h-3.5" /> Foto saat diterima
+                                            </a>
+                                        ))}
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">

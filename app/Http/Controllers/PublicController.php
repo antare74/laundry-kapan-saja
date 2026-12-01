@@ -114,6 +114,7 @@ class PublicController extends Controller
                 'customer' => fn ($q) => $q->withoutGlobalScopes(),
                 'branch' => fn ($q) => $q->withoutGlobalScopes(),
                 'processLogs' => fn ($q) => $q->withoutGlobalScopes()->orderBy('completed_at'),
+                'photos' => fn ($q) => $q->withoutGlobalScopes(),
             ])
             ->where('public_tracking_token', $token)
             ->firstOrFail();

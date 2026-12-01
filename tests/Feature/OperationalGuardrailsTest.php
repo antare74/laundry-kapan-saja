@@ -5,13 +5,16 @@ namespace Tests\Feature;
 use App\Models\Attendance;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\CashierShift;
 use App\Models\Customer;
 use App\Models\DepositTransaction;
+use App\Models\Expense;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class OperationalGuardrailsTest extends TestCase
@@ -412,5 +415,96 @@ class OperationalGuardrailsTest extends TestCase
         ])->assertStatus(402);
 
         $this->assertSame((int) $customer->deposit_balance_rp, (int) $customer->fresh()->deposit_balance_rp);
+    }
+
+    public function test_checkin_photo_is_stored_with_the_order_and_shown_on_the_public_receipt(): void
+    {
+        Storage::fake('public');
+        $packageId = $this->actingAs($this->cashier)->getJson('/api/workspace/bootstrap')->json('packages.0.id');
+        $payload = [
+            'branch_id' => $this->branchId,
+            'new_customer_name' => 'Bu Foto',
+            'new_customer_phone' => '081233334444',
+            'order_type' => 'walkin',
+            'total_pieces' => 3,
+            'parfum_choice' => 'Sakura Fresh',
+            'payment_status' => 'unpaid',
+            'items' => [['service_package_id' => $packageId, 'qty' => 3]],
+        ];
+
+        $this->actingAs($this->cashier)->postJson('/api/workspace/orders', $payload + ['checkin_photo' => 'data:image/webp;base64,'.base64_encode('<?php echo 1;')])
+            ->assertStatus(422);
+
+        $onePixelPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        $order = $this->actingAs($this->cashier)->postJson('/api/workspace/orders', $payload + ['checkin_photo' => 'data:image/png;base64,'.$onePixelPng])
+            ->assertCreated()
+            ->json('order');
+
+        $this->assertCount(1, $order['photos']);
+        Storage::disk('public')->assertExists($order['photos'][0]['file_path']);
+        $this->assertStringEndsWith('.png', $order['photos'][0]['file_path']);
+        $this->get(route('public.receipt', Order::findOrFail($order['id'])->public_tracking_token))
+            ->assertOk()
+            ->assertSee($order['photos'][0]['url'], false);
+    }
+
+    public function test_editing_or_deleting_a_drawer_expense_corrects_the_open_shift_cash(): void
+    {
+        $shift = CashierShift::where('branch_id', $this->branchId)->where('status', 'open')->latest()->firstOrFail();
+        $startCash = (int) $shift->system_expected_cash;
+
+        $this->actingAs($this->cashier)->postJson('/api/workspace/expenses', [
+            'branch_id' => $this->branchId,
+            'category' => 'operasional',
+            'title' => 'Beli galon',
+            'amount' => 10000,
+            'paid_from_drawer' => true,
+        ])->assertOk();
+        $this->assertSame($startCash - 10000, (int) $shift->fresh()->system_expected_cash);
+
+        $expense = Expense::latest('id')->firstOrFail();
+        $this->actingAs($this->owner)->postJson("/api/workspace/expenses/{$expense->id}/update", [
+            'category' => 'operasional',
+            'title' => 'Beli galon',
+            'amount' => 15000,
+        ])->assertOk();
+        $this->assertSame($startCash - 15000, (int) $shift->fresh()->system_expected_cash);
+
+        $this->actingAs($this->owner)->postJson("/api/workspace/expenses/{$expense->id}/delete")->assertOk();
+        $this->assertSame($startCash, (int) $shift->fresh()->system_expected_cash);
+    }
+
+    public function test_expense_from_a_closed_shift_does_not_change_the_new_shift_cash(): void
+    {
+        $this->actingAs($this->cashier)->postJson('/api/workspace/expenses', [
+            'branch_id' => $this->branchId,
+            'category' => 'operasional',
+            'title' => 'Beli plastik',
+            'amount' => 5000,
+            'paid_from_drawer' => true,
+        ])->assertOk();
+        $expense = Expense::latest('id')->firstOrFail();
+
+        $this->actingAs($this->cashier)->postJson('/api/workspace/shifts/close-blind', [
+            'branch_id' => $this->branchId,
+            'actual_counted_cash' => 100000,
+            'next_opening_cash' => 200000,
+        ])->assertOk();
+
+        $this->actingAs($this->owner)->postJson("/api/workspace/expenses/{$expense->id}/delete")->assertOk();
+
+        $newShift = CashierShift::where('branch_id', $this->branchId)->where('status', 'open')->latest()->firstOrFail();
+        $this->assertSame(200000, (int) $newShift->system_expected_cash);
+    }
+
+    public function test_courier_cannot_close_the_cashier_shift(): void
+    {
+        $courier = User::where('email', 'kurir@berkahlaundry.id')->firstOrFail();
+
+        $this->actingAs($courier)->postJson('/api/workspace/shifts/close-blind', [
+            'branch_id' => $this->branchId,
+            'actual_counted_cash' => 0,
+            'next_opening_cash' => 0,
+        ])->assertForbidden();
     }
 }

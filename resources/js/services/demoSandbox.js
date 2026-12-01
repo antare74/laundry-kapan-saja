@@ -666,6 +666,7 @@ export const demoSandboxService = {
             total_amount: totalAmount,
             due_at: dueAt,
             precheck_condition_notes: payload.precheck_condition_notes || '',
+            photos: payload.checkin_photo ? [{ stage: 'checkin', url: payload.checkin_photo }] : [],
             created_at: nowIso,
             items,
             process_logs: [],
@@ -1081,12 +1082,6 @@ export const demoSandboxService = {
             deposit_balance_kg: 0,
             total_orders_count: 0,
         });
-        if (Number(payload.topup_deposit_rp) > 0) {
-            await adjustDemoDeposit(id, Number(payload.topup_deposit_rp), 'topup', {
-                branch_id: Number(payload.branch_id || 1),
-                notes: 'Saldo awal saat pelanggan didaftarkan',
-            });
-        }
         return { message: 'Pelanggan baru disimpan!', customer: await db.customers.get(id) };
     },
 

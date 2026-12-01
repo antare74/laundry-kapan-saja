@@ -795,8 +795,8 @@ export default function DesktopOS({ mode }) {
 
             {/* TASKBAR BAWAH WINDOWS 11 */}
             <footer className="h-15 px-4 sm:px-6 bg-[#F3F4F6] border-t border-slate-300 text-slate-800 flex items-center justify-between z-50 text-sm print:hidden shrink-0">
-                <div className="flex items-center gap-3">
-                    <a href="/" className="flex items-center gap-2 pr-1" title="KapanSaja Laundry">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <a href="/" className="flex shrink-0 items-center gap-2 pr-1" title="KapanSaja Laundry">
                         <span className="w-9 h-9 rounded-lg bg-blue-700 text-white flex items-center justify-center font-bold text-xs">
                             KS
                         </span>
@@ -806,12 +806,12 @@ export default function DesktopOS({ mode }) {
                     </a>
 
                     {userRole !== 'superuser' && (state.branches || []).length > 0 && (
-                        <div className="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-3 py-1.5">
-                            <Building2 className="w-4 h-4 text-blue-700" />
+                        <div className="flex min-w-0 items-center gap-2 bg-white border border-slate-300 rounded-lg px-2 sm:px-3 py-1.5">
+                            <Building2 className="hidden sm:block w-4 h-4 shrink-0 text-blue-700" />
                             <select
                                 value={state.active_branch_id}
                                 onChange={(e) => loadWorkspace(Number(e.target.value))}
-                                className="bg-transparent font-semibold text-slate-800 outline-none cursor-pointer"
+                                className="min-w-0 max-w-[7.5rem] sm:max-w-none truncate bg-transparent font-semibold text-slate-800 outline-none cursor-pointer"
                             >
                                 {state.branches.map((b) => (
                                     <option key={b.id} value={b.id}>
@@ -824,7 +824,7 @@ export default function DesktopOS({ mode }) {
                 </div>
 
                 {/* Jendela yang Sedang Aktif / Ditunda */}
-                <div className="flex items-center gap-1.5 overflow-x-auto px-2">
+                <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto px-2">
                     {windows.map((w) => {
                         const meta = DESKTOP_APPS.find((a) => a.key === w.key);
                         if (!meta) return null;
@@ -862,18 +862,19 @@ export default function DesktopOS({ mode }) {
                 </div>
 
                 {/* System Tray Kanan */}
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
                     {isDemo ? (
                         <>
                             <button
                                 onClick={handleResetDemo}
-                                className="px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-200 font-medium flex items-center gap-1"
+                                title="Reset Demo"
+                                className="px-2 sm:px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-200 font-medium flex items-center gap-1"
                             >
-                                <RotateCcw className="w-3.5 h-3.5" /> Reset
+                                <RotateCcw className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Reset</span>
                             </button>
                             <a
                                 href="/register"
-                                className="px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold"
+                                className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold whitespace-nowrap"
                             >
                                 Daftar Gratis
                             </a>

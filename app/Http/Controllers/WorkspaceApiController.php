@@ -138,7 +138,7 @@ class WorkspaceApiController extends Controller
             $activeBranchId = $branches->first()->id;
         }
 
-        $ordersQuery = Order::with(['items', 'customer', 'branch', 'processLogs', 'delivery', 'complaints'])
+        $ordersQuery = Order::with(['items', 'customer', 'branch', 'processLogs', 'delivery', 'complaints', 'photos'])
             ->where('branch_id', $activeBranchId)
             ->latest()
             ->limit(100)
@@ -276,11 +276,14 @@ class WorkspaceApiController extends Controller
             'items.*.length_m' => ['nullable', 'numeric', 'min:0.1'],
             'items.*.width_m' => ['nullable', 'numeric', 'min:0.1'],
             'items.*.item_notes' => ['nullable', 'string', 'max:255'],
+            // Foto bukti cucian masuk, sudah dikompres di browser (data URL base64, ±50 KB).
+            'checkin_photo' => ['nullable', 'string', 'max:700000'],
         ]);
 
         $branch = Branch::where('id', $validated['branch_id'])->firstOrFail();
+        $checkinPhoto = $this->decodeCheckinPhoto($validated['checkin_photo'] ?? null);
 
-        $order = DB::transaction(function () use ($validated, $user, $tenant, $branch) {
+        $order = DB::transaction(function () use ($validated, $user, $tenant, $branch, $checkinPhoto) {
             if (! empty($validated['customer_id'])) {
                 $customer = Customer::findOrFail($validated['customer_id']);
             } else {
@@ -405,6 +408,21 @@ class WorkspaceApiController extends Controller
                 $order->items()->create($item);
             }
 
+            if ($checkinPhoto) {
+                $disk = config('filesystems.default') === 's3' ? 's3' : 'public';
+                $path = "temp-operational/tenant-{$tenant->id}/".now()->format('Y-m')."/{$invoiceCode}-checkin.{$checkinPhoto['extension']}";
+                Storage::disk($disk)->put($path, $checkinPhoto['bytes']);
+
+                $order->photos()->create([
+                    'tenant_id' => $tenant->id,
+                    'stage' => 'checkin',
+                    'storage_disk' => $disk,
+                    'file_path' => $path,
+                    'size_kb' => max(1, (int) round(strlen($checkinPhoto['bytes']) / 1024)),
+                    'expires_at' => now()->addDays(45),
+                ]);
+            }
+
             $customer->increment('total_orders_count');
 
             // Kurangi estimasi stok deterjen cabang secara otomatis (kontrol kebocoran bahan baku)
@@ -440,7 +458,7 @@ class WorkspaceApiController extends Controller
                 ]);
             }
 
-            return $order->load(['items', 'customer', 'branch']);
+            return $order->load(['items', 'customer', 'branch', 'photos']);
         });
 
         $data = $order->toArray();
@@ -450,6 +468,30 @@ class WorkspaceApiController extends Controller
             'message' => 'Transaksi berhasil disimpan!',
             'order' => $data,
         ], 201);
+    }
+
+    /**
+     * Isi data URL dari browser tidak dipercaya: hanya gambar webp/jpeg/png asli yang diterima.
+     *
+     * @return array{bytes: string, extension: string}|null
+     */
+    private function decodeCheckinPhoto(?string $dataUrl): ?array
+    {
+        if (! $dataUrl) {
+            return null;
+        }
+
+        $bytes = base64_decode((string) Str::after($dataUrl, ','), true);
+        $extension = $bytes === false ? null : match ((new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes)) {
+            'image/webp' => 'webp',
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            default => null,
+        };
+
+        abort_unless($extension, 422, 'Foto cucian tidak valid. Ambil ulang fotonya.');
+
+        return ['bytes' => $bytes, 'extension' => $extension];
     }
 
     public function advanceOrderStage(Request $request, Order $order)
@@ -737,6 +779,11 @@ class WorkspaceApiController extends Controller
 
             if (! empty($validated['record_as_expense']) && $compAmount > 0) {
                 $descPart = $complaint->missing_item_desc ? " ({$complaint->missing_item_desc})" : '';
+                $drawerShift = ! empty($validated['paid_from_drawer'])
+                    ? CashierShift::where('branch_id', $complaint->branch_id)->where('status', 'open')->latest()->first()
+                    : null;
+                $drawerShift?->decrement('system_expected_cash', $compAmount);
+
                 Expense::create([
                     'tenant_id' => $user->tenant_id,
                     'branch_id' => $complaint->branch_id,
@@ -744,17 +791,10 @@ class WorkspaceApiController extends Controller
                     'category' => 'ganti_rugi_klaim',
                     'title' => "Ganti Rugi Komplain {$order->invoice_code}{$descPart}",
                     'amount' => $compAmount,
+                    'drawer_shift_id' => $drawerShift?->id,
                     'detergent_added_ml' => 0,
                     'expense_date' => now()->toDateString(),
                 ]);
-
-                if (! empty($validated['paid_from_drawer'])) {
-                    CashierShift::where('branch_id', $complaint->branch_id)
-                        ->where('status', 'open')
-                        ->latest()
-                        ->first()
-                        ?->decrement('system_expected_cash', $compAmount);
-                }
             }
 
             AuditLog::create([
@@ -1087,28 +1127,16 @@ class WorkspaceApiController extends Controller
             'address' => ['nullable', 'string', 'max:255'],
             'permanent_notes' => ['nullable', 'string', 'max:255'],
             'is_b2b' => ['nullable', 'boolean'],
-            'topup_deposit_rp' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $customer = DB::transaction(function () use ($validated, $request) {
-            $customer = Customer::create([
-                'branch_id' => $validated['branch_id'] ?? $request->user()->branch_id,
-                'name' => $validated['name'],
-                'phone_wa' => $validated['phone_wa'],
-                'address' => $validated['address'] ?? null,
-                'permanent_notes' => $validated['permanent_notes'] ?? null,
-                'is_b2b' => (bool) ($validated['is_b2b'] ?? false),
-            ]);
-
-            if (! empty($validated['topup_deposit_rp'])) {
-                $customer->adjustDeposit((int) $validated['topup_deposit_rp'], 'topup', [
-                    'branch_id' => $customer->branch_id,
-                    'notes' => 'Saldo awal saat pelanggan didaftarkan',
-                ]);
-            }
-
-            return $customer;
-        });
+        $customer = Customer::create([
+            'branch_id' => $validated['branch_id'] ?? $request->user()->branch_id,
+            'name' => $validated['name'],
+            'phone_wa' => $validated['phone_wa'],
+            'address' => $validated['address'] ?? null,
+            'permanent_notes' => $validated['permanent_notes'] ?? null,
+            'is_b2b' => (bool) ($validated['is_b2b'] ?? false),
+        ]);
 
         return response()->json(['message' => 'Pelanggan berhasil disimpan!', 'customer' => $customer], 201);
     }
@@ -1563,6 +1591,11 @@ class WorkspaceApiController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $user) {
+            $drawerShift = ! empty($validated['paid_from_drawer'])
+                ? CashierShift::where('branch_id', $validated['branch_id'])->where('status', 'open')->latest()->first()
+                : null;
+            $drawerShift?->decrement('system_expected_cash', $validated['amount']);
+
             Expense::create([
                 'tenant_id' => $user->tenant_id,
                 'branch_id' => $validated['branch_id'],
@@ -1570,20 +1603,13 @@ class WorkspaceApiController extends Controller
                 'category' => $validated['category'],
                 'title' => $validated['title'],
                 'amount' => $validated['amount'],
+                'drawer_shift_id' => $drawerShift?->id,
                 'detergent_added_ml' => (int) ($validated['detergent_added_ml'] ?? 0),
                 'expense_date' => now()->toDateString(),
             ]);
 
             if (! empty($validated['detergent_added_ml'])) {
                 Branch::where('id', $validated['branch_id'])->increment('detergent_stock_ml', (int) $validated['detergent_added_ml']);
-            }
-
-            if (! empty($validated['paid_from_drawer'])) {
-                CashierShift::where('branch_id', $validated['branch_id'])
-                    ->where('status', 'open')
-                    ->latest()
-                    ->first()
-                    ?->decrement('system_expected_cash', $validated['amount']);
             }
         });
 
@@ -1618,6 +1644,8 @@ class WorkspaceApiController extends Controller
                 }
             }
 
+            $this->openDrawerShiftOf($expense)?->decrement('system_expected_cash', (int) $validated['amount'] - (int) $expense->amount);
+
             $expense->update([
                 'category' => $validated['category'],
                 'title' => $validated['title'],
@@ -1650,10 +1678,25 @@ class WorkspaceApiController extends Controller
                 }
             }
 
+            $this->openDrawerShiftOf($expense)?->increment('system_expected_cash', (int) $expense->amount);
+
             $expense->delete();
         });
 
         return response()->json(['message' => 'Catatan pengeluaran berhasil dihapus!']);
+    }
+
+    /**
+     * Shift yang lacinya membayar pengeluaran ini, selama shift itu belum ditutup.
+     * Shift yang sudah ditutup tidak dikoreksi: uangnya sudah dihitung fisik saat tutup kasir.
+     */
+    private function openDrawerShiftOf(Expense $expense): ?CashierShift
+    {
+        if (! $expense->drawer_shift_id) {
+            return null;
+        }
+
+        return CashierShift::whereKey($expense->drawer_shift_id)->where('status', 'open')->lockForUpdate()->first();
     }
 
     /**
@@ -1668,15 +1711,19 @@ class WorkspaceApiController extends Controller
             'next_opening_cash' => ['required', 'integer', 'min:0'],
             'notes' => ['nullable', 'string', 'max:200'],
         ]);
+        abort_unless(in_array($user->role, ['owner', 'admin_branch', 'cashier'], true), 403, 'Hanya Owner, Admin Cabang, atau Kasir yang dapat menutup kasir.');
 
-        $shift = CashierShift::where('branch_id', $validated['branch_id'])
-            ->where('status', 'open')
-            ->latest()
-            ->firstOrFail();
+        // Dikunci agar klik ganda / dua perangkat tidak menutup shift yang sama dua kali (dan membuka dua shift baru).
+        $diff = DB::transaction(function () use ($validated, $user) {
+            $shift = CashierShift::where('branch_id', $validated['branch_id'])
+                ->where('status', 'open')
+                ->latest()
+                ->lockForUpdate()
+                ->first();
+            abort_unless($shift, 409, 'Shift kasir ini sudah ditutup. Muat ulang halaman.');
 
-        $diff = (int) $validated['actual_counted_cash'] - (int) $shift->system_expected_cash;
+            $diff = (int) $validated['actual_counted_cash'] - (int) $shift->system_expected_cash;
 
-        DB::transaction(function () use ($shift, $validated, $diff, $user) {
             $shift->update([
                 'actual_counted_cash' => $validated['actual_counted_cash'],
                 'difference_amount' => $diff,
@@ -1708,6 +1755,8 @@ class WorkspaceApiController extends Controller
                 'status' => 'open',
                 'opened_at' => now(),
             ]);
+
+            return $diff;
         });
 
         return response()->json([
@@ -1987,35 +2036,39 @@ class WorkspaceApiController extends Controller
     {
         abort_unless($request->user()->isOwner(), 403);
 
-        if ($payroll->status !== 'paid') {
-            DB::transaction(function () use ($payroll) {
-                $payroll->update([
-                    'status' => 'paid',
-                    'paid_at' => now(),
-                ]);
+        DB::transaction(function () use ($payroll) {
+            // Dikunci & dicek ulang di dalam transaksi agar klik ganda tidak memotong kasbon dua kali.
+            $payroll = Payroll::lockForUpdate()->findOrFail($payroll->id);
+            if ($payroll->status === 'paid') {
+                return;
+            }
 
-                $toDeduct = (int) $payroll->loan_deduction;
-                if ($toDeduct > 0) {
-                    $loans = EmployeeLoan::where('user_id', $payroll->user_id)
-                        ->where('is_settled', false)
-                        ->orderBy('id')
-                        ->get();
+            $payroll->update([
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]);
 
-                    foreach ($loans as $loan) {
-                        if ($toDeduct <= 0) {
-                            break;
-                        }
-                        $cut = min((int) $loan->remaining_amount, $toDeduct);
-                        $rem = max(0, (int) $loan->remaining_amount - $cut);
-                        $loan->update([
-                            'remaining_amount' => $rem,
-                            'is_settled' => $rem === 0,
-                        ]);
-                        $toDeduct -= $cut;
+            $toDeduct = (int) $payroll->loan_deduction;
+            if ($toDeduct > 0) {
+                $loans = EmployeeLoan::where('user_id', $payroll->user_id)
+                    ->where('is_settled', false)
+                    ->orderBy('id')
+                    ->get();
+
+                foreach ($loans as $loan) {
+                    if ($toDeduct <= 0) {
+                        break;
                     }
+                    $cut = min((int) $loan->remaining_amount, $toDeduct);
+                    $rem = max(0, (int) $loan->remaining_amount - $cut);
+                    $loan->update([
+                        'remaining_amount' => $rem,
+                        'is_settled' => $rem === 0,
+                    ]);
+                    $toDeduct -= $cut;
                 }
-            });
-        }
+            }
+        });
 
         return response()->json([
             'message' => 'Slip gaji ditandai SUDAH DIBAYAR & potongan kasbon diperbarui.',
@@ -2156,39 +2209,6 @@ class WorkspaceApiController extends Controller
         $invoice->markAsPaid();
 
         return response()->json(['message' => 'Pembayaran terverifikasi otomatis! Paket & kuota cabang telah aktif.']);
-    }
-
-    /**
-     * Generator Pre-Signed URL AWS S3 untuk Upload Foto WebP <50KB Bypass PHP Shared Hosting!
-     */
-    public function presignPhotoUpload(Request $request)
-    {
-        $validated = $request->validate([
-            'folder' => ['required', 'in:temp-operational,permanent'],
-            'filename' => ['required', 'string', 'max:100'],
-        ]);
-
-        $safeName = Str::slug(pathinfo($validated['filename'], PATHINFO_FILENAME)).'-'.Str::random(6).'.webp';
-        $key = "{$validated['folder']}/tenant-{$request->user()->tenant_id}/".now()->format('Y-m')."/{$safeName}";
-
-        if (config('filesystems.default') === 's3') {
-            $signed = Storage::disk('s3')->temporaryUploadUrl($key, now()->addMinutes(3), [
-                'ContentType' => 'image/webp',
-            ]);
-
-            return response()->json([
-                'driver' => 's3_presigned',
-                'upload_url' => $signed['url'],
-                'headers' => $signed['headers'] ?? [],
-                'file_path' => $key,
-            ]);
-        }
-
-        return response()->json([
-            'driver' => 'local_dev',
-            'file_path' => $key,
-            'note' => 'Mode lokal SQLite aktif. Saat di produksi (.env FILESYSTEM_DISK=s3), URL otomatis menjadi Pre-Signed PUT ke AWS S3.',
-        ]);
     }
 
     public function financialLedger(Request $request)

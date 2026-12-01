@@ -1547,7 +1547,7 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                 <p className="text-xs text-slate-500">Geser kartu antar kolom, atau gunakan tombol Lanjut di kartu.</p>
             </div>
 
-            <div className="flex gap-4 overflow-x-auto pb-3 lg:grid lg:grid-cols-4 lg:overflow-visible">
+            <div className="flex gap-3.5 overflow-x-auto pb-3 lg:grid lg:grid-cols-4 lg:gap-3 lg:overflow-visible">
                 {BOARD_COLUMNS.map((column, columnIndex) => {
                     const columnOrders = sortedOrders(visibleOrders.filter((o) => column.statuses.includes(o.process_status)));
                     const isDropTarget = dragOverColumn === column.id;
@@ -1611,31 +1611,31 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                 setDraggingId(null);
                                                 setDragOverColumn(null);
                                             }}
-                                            className={`rounded-xl border bg-white p-3.5 shadow-2xs cursor-grab active:cursor-grabbing transition ${
+                                            className={`min-w-0 overflow-hidden rounded-xl border bg-white p-3 shadow-2xs cursor-grab active:cursor-grabbing transition ${
                                                 draggingId === o.id ? 'opacity-40' : ''
                                             } ${isOverdue ? 'border-red-300' : isSoon ? 'border-amber-300' : 'border-slate-200'}`}
                                         >
-                                            <div className="flex items-center justify-between gap-2">
-                                                <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-slate-500">{o.invoice_code}</span>
+                                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                                <span className="min-w-0 truncate font-mono text-[11px] text-slate-500">{o.invoice_code}</span>
                                                 {dueInfo && (
                                                     <span
-                                                        className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-bold border ${
+                                                        className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold border ${
                                                             isOverdue
                                                                 ? 'bg-red-600 text-white border-red-600'
                                                                 : isSoon
                                                                   ? 'bg-amber-100 text-amber-900 border-amber-300'
-                                                                  : 'bg-white text-slate-600 border-slate-200'
+                                                                  : 'bg-slate-50 text-slate-600 border-slate-200'
                                                         }`}
                                                     >
-                                                        <Clock className="size-3" />
-                                                        {dueInfo.badgeText}
+                                                        <Clock className="size-3 shrink-0" />
+                                                        <span className="truncate">{dueInfo.badgeText}</span>
                                                     </span>
                                                 )}
                                             </div>
 
-                                            <h4 className="mt-2 font-semibold text-slate-900">{o.customer?.name}</h4>
-                                            <p className="mt-1 text-xs text-slate-600">
-                                                {o.total_pieces} Potong, Parfum {o.parfum_choice}
+                                            <h4 className="mt-2 truncate font-semibold text-sm text-slate-900">{o.customer?.name}</h4>
+                                            <p className="mt-0.5 truncate text-xs text-slate-600">
+                                                {o.total_pieces} Potong · {o.parfum_choice}
                                             </p>
                                             {o.rack_location && (
                                                 <span className="mt-2 inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200">

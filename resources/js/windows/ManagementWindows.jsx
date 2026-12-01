@@ -338,7 +338,7 @@ export function StaffCalendarView({ state, service, notify, reload, lockStaffToS
                                                     return (
                                                         <div
                                                             key={ev.id}
-                                                            className={`px-1.5 py-0.5 rounded text-[11px] font-medium truncate ${st.pill} ${ev.approvalStatus === 'pending' ? 'opacity-80 border-dashed' : ''}`}
+                                                            className={`px-1.5 py-0.5 rounded text-xs font-medium truncate ${st.pill} ${ev.approvalStatus === 'pending' ? 'opacity-80 border-dashed' : ''}`}
                                                             title={`${ev.staffName}, ${ev.label}${ev.approvalStatus === 'pending' ? ' (Menunggu Persetujuan)' : ''}`}
                                                         >
                                                             <span className="font-semibold">{ev.staffName.split(' ')[0]}</span>
@@ -348,7 +348,7 @@ export function StaffCalendarView({ state, service, notify, reload, lockStaffToS
                                                     );
                                                 })}
                                                 {events.length > 3 && (
-                                                    <div className="text-[11px] font-semibold text-blue-700 px-1">
+                                                    <div className="text-xs font-semibold text-blue-700 px-1">
                                                         +{events.length - 3} lainnya
                                                     </div>
                                                 )}
@@ -377,7 +377,7 @@ export function StaffCalendarView({ state, service, notify, reload, lockStaffToS
                                             }`}
                                         >
                                             <div className={`p-2.5 text-center border-b border-slate-200 ${isSelected ? 'bg-blue-50' : 'bg-slate-50'}`}>
-                                                <div className="text-[11px] font-bold uppercase text-slate-500">
+                                                <div className="text-xs font-bold uppercase text-slate-500">
                                                     {ID_WEEKDAYS_FULL[dayObj.getDay()].slice(0, 3)}
                                                 </div>
                                                 <div
@@ -395,7 +395,7 @@ export function StaffCalendarView({ state, service, notify, reload, lockStaffToS
                                                     return (
                                                         <div key={ev.id} className={`p-1.5 rounded-md text-xs ${st.pill}`}>
                                                             <div className="font-bold truncate">{ev.staffName.split(' ')[0]}</div>
-                                                            <div className="text-[11px] truncate">
+                                                            <div className="text-xs truncate">
                                                                 {ev.approvalStatus === 'pending' ? `⏳ ${ev.label}` : ev.label}
                                                             </div>
                                                         </div>
@@ -404,7 +404,7 @@ export function StaffCalendarView({ state, service, notify, reload, lockStaffToS
                                                 {dayAtt.map((a) => (
                                                     <div
                                                         key={`att-${a.id}`}
-                                                        className="p-1.5 rounded-md bg-emerald-50 border-l-4 border-emerald-500 text-emerald-900 text-[11px]"
+                                                        className="p-1.5 rounded-md bg-emerald-50 border-l-4 border-emerald-500 text-emerald-900 text-xs"
                                                     >
                                                         <div className="font-semibold truncate">{(a.user?.name || 'Staf').split(' ')[0]}</div>
                                                         <div>{a.clock_out_at || Number(a.worked_hours) > 0 ? `Hadir ${a.worked_hours}j` : 'Belum pulang'}</div>
@@ -459,7 +459,7 @@ export function StaffCalendarView({ state, service, notify, reload, lockStaffToS
                                                 <span className="font-bold">{ev.staffName}</span>
                                                 <div className="flex items-center gap-1.5">
                                                     {ev.approvalStatus === 'pending' && (
-                                                        <span className="px-1.5 py-0.5 rounded bg-white text-amber-800 border border-amber-300 text-[10px] font-bold">
+                                                        <span className="px-1.5 py-0.5 rounded bg-white text-amber-800 border border-amber-300 text-xs font-bold">
                                                             Menunggu ACC
                                                         </span>
                                                     )}
@@ -1440,7 +1440,7 @@ export function PayrollHrWindow({ state, service, notify, reload, initialTab }) 
                     <button onClick={() => setTab('overview')} className={`px-3.5 py-2 rounded-lg font-medium flex items-center gap-1.5 ${tab === 'overview' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
                         Ringkasan & ACC
                         {pendingSchedules.length > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-bold leading-none">
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-bold leading-none">
                                 {pendingSchedules.length}
                             </span>
                         )}
@@ -2747,9 +2747,9 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-semibold text-slate-900">{b.name} ({b.code})</span>
                                             {b.is_main && (
-                                                <span className="text-[11px] px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">Utama</span>
+                                                <span className="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">Utama</span>
                                             )}
-                                            <span className={`text-[11px] px-2 py-0.5 rounded font-semibold ${isAct ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                                            <span className={`text-xs px-2 py-0.5 rounded font-semibold ${isAct ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                                                 {isAct ? 'Aktif' : 'Nonaktif'}
                                             </span>
                                         </div>
@@ -3168,10 +3168,10 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                                             <div>
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span className="font-semibold text-slate-800">{p.name}</span>
-                                                    <span className="text-[11px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold uppercase">
+                                                    <span className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold uppercase">
                                                         {p.category}
                                                     </span>
-                                                    <span className={`text-[11px] px-2 py-0.5 rounded font-semibold ${isAct ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                                                    <span className={`text-xs px-2 py-0.5 rounded font-semibold ${isAct ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                                                         {isAct ? 'Aktif' : 'Nonaktif'}
                                                     </span>
                                                 </div>
@@ -3696,12 +3696,12 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
                                         <div className="sm:col-span-6 space-y-1">
                                             <div className="flex items-center gap-2">
                                                 <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${Math.max(d.cash_in > 0 ? 4 : 0, Math.round((d.cash_in / maxDailyBar) * 100))}%` }} />
-                                                <span className="text-[11px] text-emerald-700 font-semibold tabular-nums">+{formatRp(d.cash_in)}</span>
+                                                <span className="text-xs text-emerald-700 font-semibold tabular-nums">+{formatRp(d.cash_in)}</span>
                                             </div>
                                             {d.cash_out > 0 && (
                                                 <div className="flex items-center gap-2">
                                                     <div className="h-2 rounded-full bg-rose-500" style={{ width: `${Math.max(4, Math.round((d.cash_out / maxDailyBar) * 100))}%` }} />
-                                                    <span className="text-[11px] text-red-600 font-semibold tabular-nums">-{formatRp(d.cash_out)}</span>
+                                                    <span className="text-xs text-red-600 font-semibold tabular-nums">-{formatRp(d.cash_out)}</span>
                                                 </div>
                                             )}
                                         </div>
@@ -3800,7 +3800,7 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
                                             <tr key={m.id} className="hover:bg-slate-50/70">
                                                 <td className="px-4 py-3 whitespace-nowrap text-slate-600">
                                                     <div>{m.date}</div>
-                                                    <div className="text-[11px] text-slate-400">{String(m.occurred_at || '').slice(11, 16)}</div>
+                                                    <div className="text-xs text-slate-400">{String(m.occurred_at || '').slice(11, 16)}</div>
                                                 </td>
                                                 <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
                                                     {m.order && onOpenReceipt ? (
@@ -3820,11 +3820,11 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
                                                         )}
                                                         <span>{m.description}</span>
                                                     </div>
-                                                    <div className="text-[11px] text-slate-500">{m.branch_name}</div>
+                                                    <div className="text-xs text-slate-500">{m.branch_name}</div>
                                                 </td>
                                                 <td className="px-4 py-3 text-xs text-slate-600">
                                                     <div>{METHOD_LABELS[m.payment_method] || m.payment_method}</div>
-                                                    <div className="text-[11px] text-slate-400">{EXPENSE_CAT_LABELS[m.category_label] || m.category_label}</div>
+                                                    <div className="text-xs text-slate-400">{EXPENSE_CAT_LABELS[m.category_label] || m.category_label}</div>
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">
                                                     {m.type === 'in' ? `+${formatRp(m.amount)}` : '-'}
@@ -3892,12 +3892,12 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
                                             <div>
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span className="font-mono font-bold text-slate-900">{tx.invoice_code}</span>
-                                                    <span className={`text-[11px] px-2 py-0.5 rounded font-semibold ${
+                                                    <span className={`text-xs px-2 py-0.5 rounded font-semibold ${
                                                         isVoided ? 'bg-red-100 text-red-700' : isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                                                     }`}>
                                                         {isVoided ? 'VOID / BATAL' : isPaid ? `Lunas (${METHOD_LABELS[tx.payment_method] || tx.payment_method || 'Tunai'})` : tx.payment_status === 'b2b_billed' ? 'Tagihan B2B' : 'Belum Bayar'}
                                                     </span>
-                                                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                                                    <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
                                                         {PROCESS_LABELS[tx.process_status] || tx.process_status}
                                                     </span>
                                                 </div>
@@ -4559,7 +4559,7 @@ export function SuperuserWindow({ state, service, notify, reload, onImpersonated
                 <button type="button" onClick={() => setTab('monitoring')} className={`px-3.5 py-2 rounded-lg font-medium flex items-center gap-1.5 ${tab === 'monitoring' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
                     <span>Monitoring Global</span>
                     {(monitoring.open_complaints?.length > 0 || monitoring.expiring_tenants?.length > 0) && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none">
+                        <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-bold leading-none">
                             {(monitoring.open_complaints?.length || 0) + (monitoring.expiring_tenants?.length || 0)}
                         </span>
                     )}
@@ -4567,7 +4567,7 @@ export function SuperuserWindow({ state, service, notify, reload, onImpersonated
                 <button type="button" onClick={() => setTab('invoices')} className={`px-3.5 py-2 rounded-lg font-medium flex items-center gap-1.5 ${tab === 'invoices' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
                     <span>Tagihan ({su.invoices?.length || 0})</span>
                     {(monitoring.pending_invoices_count || 0) > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold leading-none">
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-xs font-bold leading-none">
                             {monitoring.pending_invoices_count}
                         </span>
                     )}
@@ -4781,10 +4781,10 @@ export function SuperuserWindow({ state, service, notify, reload, onImpersonated
                                                 <div>
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span className="font-bold text-slate-900">{u.name}</span>
-                                                        <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-semibold">
+                                                        <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-semibold">
                                                             {SUP_USER_ROLE_LABELS[u.role] || u.role}
                                                         </span>
-                                                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${u.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}`}>
+                                                        <span className={`px-2 py-0.5 rounded text-xs font-semibold ${u.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}`}>
                                                             {u.is_active ? 'Aktif' : 'Nonaktif'}
                                                         </span>
                                                     </div>
@@ -4833,7 +4833,7 @@ export function SuperuserWindow({ state, service, notify, reload, onImpersonated
                                                     <div>
                                                         <strong>{c.order?.invoice_code || `Order #${c.order_id}`}</strong> — {c.description}
                                                     </div>
-                                                    <span className="uppercase text-[11px] font-bold text-rose-700 shrink-0">{c.status}</span>
+                                                    <span className="uppercase text-xs font-bold text-rose-700 shrink-0">{c.status}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -4914,18 +4914,18 @@ export function SuperuserWindow({ state, service, notify, reload, onImpersonated
                                 <div className="space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-semibold text-slate-900">{t.name}</span>
-                                        <span className={`text-[11px] px-2 py-0.5 rounded font-semibold uppercase ${
+                                        <span className={`text-xs px-2 py-0.5 rounded font-semibold uppercase ${
                                             t.status === 'active' ? 'bg-emerald-100 text-emerald-800' : t.status === 'grace_period' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700'
                                         }`}>
                                             {t.status}
                                         </span>
                                         {(t.open_complaints_count || 0) > 0 && (
-                                            <span className="text-[11px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">
+                                            <span className="text-xs px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">
                                                 {t.open_complaints_count} Komplain
                                             </span>
                                         )}
                                         {(t.overdue_orders_count || 0) > 0 && (
-                                            <span className="text-[11px] px-2 py-0.5 rounded bg-red-100 text-red-700 font-semibold">
+                                            <span className="text-xs px-2 py-0.5 rounded bg-red-100 text-red-700 font-semibold">
                                                 {t.overdue_orders_count} Overdue
                                             </span>
                                         )}
@@ -5084,7 +5084,7 @@ export function SuperuserWindow({ state, service, notify, reload, onImpersonated
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-mono font-bold text-slate-900">{inv.invoice_number}</span>
                                             <span className="font-semibold text-slate-700">{inv.tenant?.name || `Tenant #${inv.tenant_id}`}</span>
-                                            <span className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                            <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
                                                 {inv.status}
                                             </span>
                                         </div>
@@ -5146,8 +5146,8 @@ export function SuperuserWindow({ state, service, notify, reload, onImpersonated
                                 <div className="space-y-1 max-w-2xl">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-bold text-slate-900">{a.title}</span>
-                                        <span className="text-[11px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold uppercase">{a.level}</span>
-                                        <span className={`text-[11px] px-2 py-0.5 rounded font-semibold ${a.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                                        <span className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold uppercase">{a.level}</span>
+                                        <span className={`text-xs px-2 py-0.5 rounded font-semibold ${a.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                                             {a.is_active ? 'Aktif' : 'Nonaktif'}
                                         </span>
                                     </div>
@@ -5205,8 +5205,8 @@ export function SuperuserWindow({ state, service, notify, reload, onImpersonated
                                 <div className="space-y-1 max-w-2xl">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-bold text-slate-900">{g.title}</span>
-                                        <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold uppercase">{g.category}</span>
-                                        <span className={`text-[11px] px-2 py-0.5 rounded font-semibold ${g.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                                        <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold uppercase">{g.category}</span>
+                                        <span className={`text-xs px-2 py-0.5 rounded font-semibold ${g.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                                             {g.is_published ? 'Terbit' : 'Draft'}
                                         </span>
                                     </div>

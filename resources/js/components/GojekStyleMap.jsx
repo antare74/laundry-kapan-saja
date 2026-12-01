@@ -276,7 +276,7 @@ export function GojekPinPicker({
 
             <div className="relative isolate z-0 rounded-xl overflow-hidden border border-slate-300 bg-slate-100" style={{ height }}>
                 <div ref={mapDivRef} className="w-full h-full" />
-                <div className="pointer-events-none absolute bottom-2 left-2 z-[400] bg-white/95 backdrop-blur px-2.5 py-1 rounded-md border border-slate-200 text-[11px] font-medium text-slate-700 shadow-xs">
+                <div className="pointer-events-none absolute bottom-2 left-2 z-[400] bg-white/95 backdrop-blur px-2.5 py-1 rounded-md border border-slate-200 text-xs font-medium text-slate-700 shadow-xs">
                     Klik peta atau geser pin merah ({safeLat.toFixed(5)}, {safeLng.toFixed(5)})
                     {Number(radiusMeters) > 0 ? ` • Radius ${radiusMeters}m` : ''}
                 </div>
@@ -456,13 +456,13 @@ export function CourierRouteMap({ branch, deliveries = [], selectedDeliveryId, o
                 <div ref={mapDivRef} className="w-full h-full" />
 
                 <div className="pointer-events-none absolute top-2.5 left-2.5 z-[400] flex flex-wrap items-center gap-1.5">
-                    <span className="px-2.5 py-1 rounded-full bg-white/95 border border-slate-200 text-[11px] font-semibold text-emerald-700 shadow-xs">
+                    <span className="px-2.5 py-1 rounded-full bg-white/95 border border-slate-200 text-xs font-semibold text-emerald-700 shadow-xs">
                         ● Toko
                     </span>
-                    <span className="px-2.5 py-1 rounded-full bg-white/95 border border-slate-200 text-[11px] font-semibold text-amber-700 shadow-xs">
+                    <span className="px-2.5 py-1 rounded-full bg-white/95 border border-slate-200 text-xs font-semibold text-amber-700 shadow-xs">
                         ● Jemput
                     </span>
-                    <span className="px-2.5 py-1 rounded-full bg-white/95 border border-slate-200 text-[11px] font-semibold text-blue-700 shadow-xs">
+                    <span className="px-2.5 py-1 rounded-full bg-white/95 border border-slate-200 text-xs font-semibold text-blue-700 shadow-xs">
                         ● Antar
                     </span>
                 </div>

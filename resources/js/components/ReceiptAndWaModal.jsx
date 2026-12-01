@@ -69,12 +69,12 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
                         <div className="grid md:grid-cols-2 gap-5 items-start print:block">
                             <div
                                 id="thermal-print-area"
-                                className="bg-white mx-auto w-72 p-4 rounded-xl shadow border border-slate-200 font-mono text-[11px] leading-snug text-slate-900 print:w-[72mm] print:mx-0 print:p-1 print:shadow-none print:border-none print:rounded-none print:text-black"
+                                className="bg-white mx-auto w-72 p-4 rounded-xl shadow border border-slate-200 font-mono text-xs leading-snug text-slate-900 print:text-xs print:w-[72mm] print:mx-0 print:p-1 print:shadow-none print:border-none print:rounded-none print:text-black"
                             >
                                 <div className="text-center border-b border-dashed border-slate-400 pb-2">
                                     <div className="font-extrabold text-sm uppercase">{tenant?.name || 'LAUNDRY UMKM'}</div>
                                     <div>{branch?.name}</div>
-                                    <div className="text-[10px] text-slate-600">{branch?.address}</div>
+                                    <div className="text-xs text-slate-600 print:text-[10px]">{branch?.address}</div>
                                 </div>
                                 <div className="py-2 border-b border-dashed border-slate-400 space-y-0.5">
                                     <div>Nota   : {order.invoice_code}</div>
@@ -101,7 +101,7 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
                                                 <span>{Number(item.subtotal).toLocaleString('id-ID')}</span>
                                             </div>
                                             {item.item_notes && (
-                                                <div className="text-[10px] text-slate-600 pl-1">Ket: {item.item_notes}</div>
+                                                <div className="text-xs text-slate-600 print:text-[10px] pl-1">Ket: {item.item_notes}</div>
                                             )}
                                         </div>
                                     ))}
@@ -122,10 +122,10 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
                                         <span className="font-bold">{order.payment_status === 'paid' ? 'LUNAS' : 'BELUM BAYAR'}</span>
                                     </div>
                                     {order.precheck_condition_notes && (
-                                        <div className="mt-1 text-[10px]">Ket Awal: {order.precheck_condition_notes}</div>
+                                        <div className="mt-1 text-xs print:text-[10px]">Ket Awal: {order.precheck_condition_notes}</div>
                                     )}
                                 </div>
-                                <div className="pt-2 text-center text-[10px] space-y-1">
+                                <div className="pt-2 text-center text-xs print:text-[10px] space-y-1">
                                     <div className="font-bold">[ SCAN / KLIK LINK TRACKING ]</div>
                                     <div className="break-all text-[9px]">{order.tracking_url}</div>
                                     <div className="text-[9px] text-slate-600 pt-1">
@@ -170,7 +170,7 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
                                     Kirim / Lihat Preview WhatsApp Pelanggan
                                 </button>
 
-                                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-900 leading-relaxed">
+                                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed">
                                     <strong>Tips Anti-Boncos WA:</strong> Kirim via tombol 1-klik <code>wa.me</code> gratis Rp 0 selamanya & bebas blokir Meta! Atau gunakan Token WA Resmi jika ingin pengiriman otomatis di latar belakang.
                                 </div>
                             </div>
@@ -182,7 +182,7 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
                                     <Smartphone className="w-4 h-4 text-emerald-400" />
                                     <div>
                                         <div className="text-xs font-bold">{tenant?.name || 'Laundry Resmi'}</div>
-                                        <div className="text-[10px] text-emerald-300">Simulasi Layar HP {order.customer?.name}</div>
+                                        <div className="text-xs text-emerald-300">Simulasi Layar HP {order.customer?.name}</div>
                                     </div>
                                 </div>
                                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -200,7 +200,7 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
                                     Buka WhatsApp Asli dan Kirim Sekarang
                                 </a>
                             ) : (
-                                <div className="p-2.5 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] text-center">
+                                <div className="p-2.5 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs text-center">
                                     Mode Demo Aman: Pengiriman WA disimulasikan di layar tanpa menembak nomor HP asli.
                                 </div>
                             )}

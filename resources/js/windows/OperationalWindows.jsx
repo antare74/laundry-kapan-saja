@@ -18,6 +18,12 @@ import {
     X,
     MapPin,
     Navigation,
+    Receipt,
+    User,
+    Shirt,
+    Sparkles,
+    Archive,
+    StickyNote,
 } from 'lucide-react';
 import { compressImageToWebP, formatRp, getDueInfo } from '../services/dataAdapter';
 import { CourierRouteMap, GojekPinPicker } from '../components/GojekStyleMap';
@@ -503,7 +509,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                                             {formatRp(pkg.price)} / {pkg.unit_type.toUpperCase()}
                                         </span>
                                         {Number(pkg.min_qty) > 1 && (
-                                            <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                                            <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
                                                 Min. {pkg.min_qty} {pkg.unit_type.toUpperCase()}
                                             </span>
                                         )}
@@ -774,7 +780,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                                     key={pr}
                                     type="button"
                                     onClick={() => appendCustomPreset(pr)}
-                                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 text-[11px] font-medium text-slate-600 transition"
+                                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 text-xs font-medium text-slate-600 transition"
                                 >
                                     + {pr}
                                 </button>
@@ -1615,8 +1621,11 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                 draggingId === o.id ? 'opacity-40' : ''
                                             } ${isOverdue ? 'border-red-300' : isSoon ? 'border-amber-300' : 'border-slate-200'}`}
                                         >
-                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <span className="min-w-0 truncate font-mono text-xs text-slate-500">{o.invoice_code}</span>
+                                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                                                <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-xs text-slate-600">
+                                                    <Receipt className="size-3.5 shrink-0 text-slate-400" />
+                                                    <span className="truncate">{o.invoice_code}</span>
+                                                </span>
                                                 {dueInfo && (
                                                     <span
                                                         className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold border ${
@@ -1633,49 +1642,63 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                 )}
                                             </div>
 
-                                            <h4 className="mt-2.5 truncate font-bold text-base text-slate-900">{o.customer?.name}</h4>
-                                            <p className="mt-1 truncate text-xs sm:text-sm text-slate-600">
-                                                {o.total_pieces} Potong · {o.parfum_choice}
-                                            </p>
+                                            <h4 className="mt-2.5 flex items-center gap-2 font-bold text-base text-slate-900">
+                                                <User className="size-4 shrink-0 text-slate-400" />
+                                                <span className="truncate">{o.customer?.name}</span>
+                                            </h4>
+                                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-600">
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    <Shirt className="size-3.5 shrink-0 text-slate-400" />
+                                                    {o.total_pieces} Potong
+                                                </span>
+                                                <span className="inline-flex items-center gap-1.5 min-w-0">
+                                                    <Sparkles className="size-3.5 shrink-0 text-blue-500" />
+                                                    <span className="truncate">{o.parfum_choice}</span>
+                                                </span>
+                                            </div>
                                             {o.rack_location && (
-                                                <span className="mt-2 inline-block rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200">
+                                                <span className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200">
+                                                    <Archive className="size-3.5 shrink-0" />
                                                     {o.rack_location}
                                                 </span>
                                             )}
 
                                             {notes.length > 0 && (
-                                                <p className="mt-2.5 line-clamp-2 rounded-lg bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-900">
-                                                    {notes.join(' ')}
-                                                </p>
+                                                <div className="mt-2.5 flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-900">
+                                                    <StickyNote className="size-3.5 shrink-0 mt-0.5 text-amber-700" />
+                                                    <p className="line-clamp-2 min-w-0">{notes.join(' ')}</p>
+                                                </div>
                                             )}
 
-                                            {column.needRack && (
-                                                <select
+                                            <div className="mt-3 border-t border-slate-100 pt-3 space-y-2.5">
+                                                {column.needRack && (
+                                                    <select
+                                                        draggable={false}
+                                                        onDragStart={(event) => event.stopPropagation()}
+                                                        value={rackInputs[o.id] || 'Rak A-01'}
+                                                        onChange={(event) => setRackInputs({ ...rackInputs, [o.id]: event.target.value })}
+                                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs sm:text-sm font-semibold"
+                                                    >
+                                                        <option>Rak A-01</option>
+                                                        <option>Rak A-02</option>
+                                                        <option>Rak A-03</option>
+                                                        <option>Rak B-01</option>
+                                                        <option>Rak B-02</option>
+                                                        <option>Rak Sepatu</option>
+                                                    </select>
+                                                )}
+
+                                                <button
+                                                    type="button"
                                                     draggable={false}
                                                     onDragStart={(event) => event.stopPropagation()}
-                                                    value={rackInputs[o.id] || 'Rak A-01'}
-                                                    onChange={(event) => setRackInputs({ ...rackInputs, [o.id]: event.target.value })}
-                                                    className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs sm:text-sm font-semibold"
+                                                    onClick={() => handleAdvance(o)}
+                                                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-blue-800"
                                                 >
-                                                    <option>Rak A-01</option>
-                                                    <option>Rak A-02</option>
-                                                    <option>Rak A-03</option>
-                                                    <option>Rak B-01</option>
-                                                    <option>Rak B-02</option>
-                                                    <option>Rak Sepatu</option>
-                                                </select>
-                                            )}
-
-                                            <button
-                                                type="button"
-                                                draggable={false}
-                                                onDragStart={(event) => event.stopPropagation()}
-                                                onClick={() => handleAdvance(o)}
-                                                className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-blue-800"
-                                            >
-                                                {columnIndex === BOARD_COLUMNS.length - 1 ? 'Diserahkan' : 'Lanjut'}
-                                                <ArrowRight className="size-4" />
-                                            </button>
+                                                    {columnIndex === BOARD_COLUMNS.length - 1 ? 'Diserahkan' : 'Lanjut'}
+                                                    <ArrowRight className="size-4" />
+                                                </button>
+                                            </div>
                                         </article>
                                     );
                                 })}
@@ -1924,13 +1947,13 @@ export function DeliveryWindow({ state, service, notify, reload }) {
                                         {d.direction === 'pickup' ? 'Jemput' : 'Antar'}
                                     </span>
                                     <span className="font-semibold text-slate-900 text-base">{d.customer_name}</span>
-                                    <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${stInfo.cls}`}>{stInfo.label}</span>
+                                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${stInfo.cls}`}>{stInfo.label}</span>
                                     {hasCoords ? (
-                                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+                                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
                                             Pin Tersedia
                                         </span>
                                     ) : (
-                                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px]">
+                                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">
                                             Belum Ada Pin
                                         </span>
                                     )}
@@ -2216,7 +2239,7 @@ export function CustomersWindow({ state, service, notify, reload }) {
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-semibold text-slate-900 text-base">{c.name}</span>
                                     {c.is_b2b && (
-                                        <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-semibold">
+                                        <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-xs font-semibold">
                                             B2B
                                         </span>
                                     )}

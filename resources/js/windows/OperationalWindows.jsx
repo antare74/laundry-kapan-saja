@@ -1547,7 +1547,7 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                 <p className="text-xs text-slate-500">Geser kartu antar kolom, atau gunakan tombol Lanjut di kartu.</p>
             </div>
 
-            <div className="flex gap-3.5 overflow-x-auto pb-3 lg:grid lg:grid-cols-4 lg:gap-3 lg:overflow-visible">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pb-3">
                 {BOARD_COLUMNS.map((column, columnIndex) => {
                     const columnOrders = sortedOrders(visibleOrders.filter((o) => column.statuses.includes(o.process_status)));
                     const isDropTarget = dragOverColumn === column.id;
@@ -1562,25 +1562,25 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                             }}
                             onDragLeave={() => setDragOverColumn((current) => (current === column.id ? null : current))}
                             onDrop={(event) => handleDrop(event, column, columnIndex)}
-                            className={`flex w-[280px] shrink-0 flex-col rounded-2xl border p-3 transition lg:w-full lg:min-w-0 ${
+                            className={`flex w-full min-w-0 flex-col rounded-2xl border p-3.5 transition ${
                                 isDropTarget
                                     ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/30'
                                     : 'border-slate-200 bg-slate-50/80'
                             }`}
                         >
-                            <header className="mb-3 flex items-center justify-between gap-2 px-1">
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <span className={`size-2.5 shrink-0 rounded-full ${column.dot}`} aria-hidden="true" />
-                                    <h3 className="truncate font-semibold text-slate-900">{column.title}</h3>
+                            <header className="mb-3.5 flex items-center justify-between gap-2 px-1">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <span className={`size-3 shrink-0 rounded-full ${column.dot}`} aria-hidden="true" />
+                                    <h3 className="truncate text-sm sm:text-base font-bold text-slate-900">{column.title}</h3>
                                 </div>
-                                <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-600 border border-slate-200">
+                                <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs sm:text-sm font-bold text-slate-700 border border-slate-200">
                                     {columnOrders.length}
                                 </span>
                             </header>
 
                             <div className="flex flex-1 flex-col space-y-3 min-h-[180px]">
                                 {columnOrders.length === 0 && (
-                                    <div className="flex flex-1 min-h-[180px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/40 p-5 text-center text-xs text-slate-500">
+                                    <div className="flex flex-1 min-h-[180px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/50 p-5 text-center text-sm text-slate-500">
                                         Belum ada cucian
                                     </div>
                                 )}
@@ -1611,40 +1611,40 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                 setDraggingId(null);
                                                 setDragOverColumn(null);
                                             }}
-                                            className={`min-w-0 overflow-hidden rounded-xl border bg-white p-3 shadow-2xs cursor-grab active:cursor-grabbing transition ${
+                                            className={`min-w-0 overflow-hidden rounded-xl border bg-white p-4 shadow-2xs cursor-grab active:cursor-grabbing transition ${
                                                 draggingId === o.id ? 'opacity-40' : ''
                                             } ${isOverdue ? 'border-red-300' : isSoon ? 'border-amber-300' : 'border-slate-200'}`}
                                         >
-                                            <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                                <span className="min-w-0 truncate font-mono text-[11px] text-slate-500">{o.invoice_code}</span>
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="min-w-0 truncate font-mono text-xs text-slate-500">{o.invoice_code}</span>
                                                 {dueInfo && (
                                                     <span
-                                                        className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold border ${
+                                                        className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold border ${
                                                             isOverdue
                                                                 ? 'bg-red-600 text-white border-red-600'
                                                                 : isSoon
                                                                   ? 'bg-amber-100 text-amber-900 border-amber-300'
-                                                                  : 'bg-slate-50 text-slate-600 border-slate-200'
+                                                                  : 'bg-slate-50 text-slate-700 border-slate-200'
                                                         }`}
                                                     >
-                                                        <Clock className="size-3 shrink-0" />
+                                                        <Clock className="size-3.5 shrink-0" />
                                                         <span className="truncate">{dueInfo.badgeText}</span>
                                                     </span>
                                                 )}
                                             </div>
 
-                                            <h4 className="mt-2 truncate font-semibold text-sm text-slate-900">{o.customer?.name}</h4>
-                                            <p className="mt-0.5 truncate text-xs text-slate-600">
+                                            <h4 className="mt-2.5 truncate font-bold text-base text-slate-900">{o.customer?.name}</h4>
+                                            <p className="mt-1 truncate text-xs sm:text-sm text-slate-600">
                                                 {o.total_pieces} Potong · {o.parfum_choice}
                                             </p>
                                             {o.rack_location && (
-                                                <span className="mt-2 inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200">
+                                                <span className="mt-2 inline-block rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200">
                                                     {o.rack_location}
                                                 </span>
                                             )}
 
                                             {notes.length > 0 && (
-                                                <p className="mt-2 line-clamp-2 rounded-lg bg-amber-50 p-2 text-[11px] leading-relaxed text-amber-900">
+                                                <p className="mt-2.5 line-clamp-2 rounded-lg bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-900">
                                                     {notes.join(' ')}
                                                 </p>
                                             )}
@@ -1655,7 +1655,7 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                     onDragStart={(event) => event.stopPropagation()}
                                                     value={rackInputs[o.id] || 'Rak A-01'}
                                                     onChange={(event) => setRackInputs({ ...rackInputs, [o.id]: event.target.value })}
-                                                    className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                                                    className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs sm:text-sm font-semibold"
                                                 >
                                                     <option>Rak A-01</option>
                                                     <option>Rak A-02</option>
@@ -1671,10 +1671,10 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                 draggable={false}
                                                 onDragStart={(event) => event.stopPropagation()}
                                                 onClick={() => handleAdvance(o)}
-                                                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-800"
+                                                className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-blue-800"
                                             >
                                                 {columnIndex === BOARD_COLUMNS.length - 1 ? 'Diserahkan' : 'Lanjut'}
-                                                <ArrowRight className="size-3.5" />
+                                                <ArrowRight className="size-4" />
                                             </button>
                                         </article>
                                     );

@@ -503,34 +503,34 @@ export default function DesktopOS({ mode }) {
                         </div>
 
                         {userRole !== 'superuser' && (
-                            <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1 border-t border-slate-100">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-2 border-t border-slate-100">
                                 <button
                                     type="button"
                                     onClick={() => userRole === 'owner' ? openWindow('reports') : openWindow('shift')}
-                                    className="text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition"
+                                    className="text-left px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition"
                                 >
-                                    <span className="text-[11px] text-slate-500 block">Omzet Lunas</span>
-                                    <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums truncate block">
+                                    <span className="text-xs sm:text-sm text-slate-500 block">Omzet Lunas</span>
+                                    <span className="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums truncate block mt-0.5">
                                         {formatRp(state.metrics?.branch_revenue)}
                                     </span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => openWindow('process')}
-                                    className="text-left px-3 py-2 rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/70 transition"
+                                    className="text-left px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/70 transition"
                                 >
-                                    <span className="text-[11px] text-slate-500 block">Sedang Proses</span>
-                                    <span className="text-xs sm:text-sm font-bold text-blue-700 tabular-nums block">
+                                    <span className="text-xs sm:text-sm text-slate-600 block">Sedang Proses</span>
+                                    <span className="text-sm sm:text-base font-extrabold text-blue-700 tabular-nums block mt-0.5">
                                         {inProcessCount} Nota
                                     </span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => openWindow('pickup_pay')}
-                                    className="text-left px-3 py-2 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/70 transition"
+                                    className="text-left px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/70 transition"
                                 >
-                                    <span className="text-[11px] text-slate-500 block">Siap Diambil</span>
-                                    <span className="text-xs sm:text-sm font-bold text-emerald-700 tabular-nums block">
+                                    <span className="text-xs sm:text-sm text-slate-600 block">Siap Diambil</span>
+                                    <span className="text-sm sm:text-base font-extrabold text-emerald-700 tabular-nums block mt-0.5">
                                         {readyCount} Nota
                                     </span>
                                 </button>
@@ -602,21 +602,21 @@ export default function DesktopOS({ mode }) {
                     )}
 
                     {/* Menu Aplikasi Dikelompokkan Berdasarkan Fungsi Agar Mudah Dipahami */}
-                    <div className="space-y-6 pb-4">
+                    <div className="space-y-7 pb-6">
                         {APP_GROUPS.map((grp) => {
                             const groupApps = visibleApps.filter((a) => a.group === grp.key);
                             if (groupApps.length === 0) return null;
 
                             return (
-                                <section key={grp.key} className="space-y-2.5">
+                                <section key={grp.key} className="space-y-3">
                                     <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
-                                        <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700">
+                                        <h2 className="text-sm sm:text-base font-bold text-slate-800">
                                             {grp.title}
                                         </h2>
-                                        <span className="text-xs text-slate-500">{grp.subtitle}</span>
+                                        <span className="text-xs sm:text-sm text-slate-500">{grp.subtitle}</span>
                                     </div>
 
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
                                         {groupApps.map((app) => {
                                             const Icon = app.icon;
                                             const badgeCount = app.badge ? app.badge(state) : 0;
@@ -628,21 +628,21 @@ export default function DesktopOS({ mode }) {
                                                 <button
                                                     key={app.key}
                                                     onClick={() => openWindow(app.key)}
-                                                    className={`group relative bg-white hover:bg-slate-50/90 rounded-2xl p-3.5 sm:p-5 border transition-all text-left flex flex-col items-start gap-3 shadow-2xs hover:shadow-md ${
+                                                    className={`group relative bg-white hover:bg-slate-50/90 rounded-2xl p-4 sm:p-5 border transition-all text-left flex sm:flex-col items-center sm:items-start gap-4 sm:gap-3.5 shadow-2xs hover:shadow-md ${
                                                         isOpen ? 'border-blue-700 ring-2 ring-blue-700/15' : 'border-slate-300/80 hover:border-slate-400'
                                                     }`}
                                                 >
-                                                    <div className="flex items-start justify-between w-full gap-2">
+                                                    <div className="flex items-start justify-between sm:w-full gap-2 shrink-0">
                                                         <div
-                                                            className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border flex items-center justify-center transition group-hover:scale-105 ${app.iconBg}`}
+                                                            className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border flex items-center justify-center transition group-hover:scale-105 ${app.iconBg}`}
                                                         >
-                                                            <Icon className="w-6 h-6 sm:w-8 sm:h-8" strokeWidth={1.75} />
+                                                            <Icon className="w-7 h-7 sm:w-9 sm:h-9" strokeWidth={1.8} />
                                                         </div>
 
-                                                        <div className="flex flex-col items-end gap-1">
+                                                        <div className="hidden sm:flex flex-col items-end gap-1">
                                                             {badgeCount > 0 && (
                                                                 <span
-                                                                    className={`min-w-[24px] h-[24px] px-2 rounded-lg text-white font-semibold text-xs flex items-center justify-center tabular-nums ${
+                                                                    className={`min-w-[28px] h-[28px] px-2.5 rounded-lg text-white font-bold text-xs sm:text-sm flex items-center justify-center tabular-nums ${
                                                                         hasOverdueChip ? 'bg-red-600' : 'bg-blue-700'
                                                                     }`}
                                                                 >
@@ -650,23 +650,48 @@ export default function DesktopOS({ mode }) {
                                                                 </span>
                                                             )}
                                                             {hasOverdueChip && (
-                                                                <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] sm:text-[11px] font-bold">
+                                                                <span className="px-2.5 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-xs font-bold">
                                                                     {overdueCount} Telat
                                                                 </span>
                                                             )}
                                                             {hasComplaintChip && (
-                                                                <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] sm:text-[11px] font-bold">
+                                                                <span className="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
                                                                     {openComplaintsCount} Komplain
                                                                 </span>
                                                             )}
                                                         </div>
                                                     </div>
 
-                                                    <div>
-                                                        <div className="text-sm sm:text-base font-bold text-slate-900 leading-snug group-hover:text-blue-700 transition">
-                                                            {app.title}
+                                                    <div className="min-w-0 flex-1 sm:w-full">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <div className="text-base sm:text-lg font-bold text-slate-900 leading-snug group-hover:text-blue-700 transition">
+                                                                {app.title}
+                                                            </div>
+                                                            {badgeCount > 0 && (
+                                                                <span
+                                                                    className={`sm:hidden min-w-[26px] h-[26px] px-2 rounded-lg text-white font-bold text-xs flex items-center justify-center tabular-nums shrink-0 ${
+                                                                        hasOverdueChip ? 'bg-red-600' : 'bg-blue-700'
+                                                                    }`}
+                                                                >
+                                                                    {badgeCount}
+                                                                </span>
+                                                            )}
                                                         </div>
-                                                        <div className="text-[11px] sm:text-[13px] text-slate-600 mt-0.5 leading-snug">{app.desc}</div>
+                                                        <div className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">{app.desc}</div>
+                                                        {(hasOverdueChip || hasComplaintChip) && (
+                                                            <div className="flex sm:hidden flex-wrap gap-1.5 mt-2">
+                                                                {hasOverdueChip && (
+                                                                    <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-xs font-bold">
+                                                                        {overdueCount} Telat
+                                                                    </span>
+                                                                )}
+                                                                {hasComplaintChip && (
+                                                                    <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
+                                                                        {openComplaintsCount} Komplain
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </button>
                                             );

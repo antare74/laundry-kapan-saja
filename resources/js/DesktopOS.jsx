@@ -23,6 +23,8 @@ import {
     AlertTriangle,
     Clock,
     MessageSquareWarning,
+    Globe,
+    ExternalLink,
 } from 'lucide-react';
 import { createDataService, formatRp, getDueInfo } from './services/dataAdapter';
 import ReceiptAndWaModal from './components/ReceiptAndWaModal';
@@ -38,9 +40,16 @@ import {
     SuperuserWindow,
 } from './windows/ManagementWindows';
 
+const APP_GROUPS = [
+    { key: 'operasional', title: 'Operasional Harian', subtitle: 'Kasir, proses cuci, rak & antar-jemput' },
+    { key: 'keuangan_sdm', title: 'Keuangan & Karyawan', subtitle: 'Absensi, kas laci, gaji & laporan' },
+    { key: 'pengaturan', title: 'Pengaturan Toko & Bantuan', subtitle: 'Cabang, tarif, landing page & panduan' },
+];
+
 const DESKTOP_APPS = [
     {
         key: 'pos',
+        group: 'operasional',
         title: 'Terima Cucian',
         desc: 'Buat nota pelanggan baru',
         icon: ShoppingCart,
@@ -50,6 +59,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'pickup_pay',
+        group: 'operasional',
         title: 'Ambil & Bayar',
         desc: 'Cek posisi rak & pelunasan',
         icon: PackageCheck,
@@ -60,6 +70,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'process',
+        group: 'operasional',
         title: 'Proses Cucian',
         desc: 'Cuci, setrika & masuk rak',
         icon: Sparkles,
@@ -70,6 +81,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'delivery',
+        group: 'operasional',
         title: 'Antar Jemput',
         desc: 'Tugas kurir jemput & antar',
         icon: Truck,
@@ -80,6 +92,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'customers',
+        group: 'operasional',
         title: 'Data Pelanggan',
         desc: 'Daftar pelanggan & deposit',
         icon: Users,
@@ -89,6 +102,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'attendance',
+        group: 'keuangan_sdm',
         title: 'Absen & Kalender',
         desc: 'GPS 300m, kalender & ajukan izin',
         icon: Camera,
@@ -98,6 +112,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'shift',
+        group: 'keuangan_sdm',
         title: 'Biaya & Kas Laci',
         desc: 'Gas, listrik, sabun & tutup shift',
         icon: Wallet,
@@ -107,6 +122,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'payroll',
+        group: 'keuangan_sdm',
         title: 'SDM & Karyawan',
         desc: 'Staf, persetujuan cuti, kasbon & slip gaji',
         icon: BadgeDollarSign,
@@ -117,6 +133,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'reports',
+        group: 'keuangan_sdm',
         title: 'Laporan & Mutasi',
         desc: 'Laba rugi, mutasi kas, transaksi & shift',
         icon: BarChart3,
@@ -127,8 +144,9 @@ const DESKTOP_APPS = [
     },
     {
         key: 'branches',
-        title: 'Cabang & Harga',
-        desc: 'Titik GPS 300m & tarif paket',
+        group: 'pengaturan',
+        title: 'Cabang, Harga & Web',
+        desc: 'GPS, tarif paket, profil & landing page',
         icon: Store,
         iconBg: 'bg-slate-100 text-slate-700 border-slate-300',
         roles: ['owner'],
@@ -136,6 +154,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'billing',
+        group: 'pengaturan',
         title: 'Langganan',
         desc: 'Paket Rp 100rb / Rp 500rb',
         icon: CreditCard,
@@ -145,6 +164,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'superuser',
+        group: 'pengaturan',
         title: 'Panel Superuser',
         desc: 'Kelola seluruh mitra UMKM',
         icon: Shield,
@@ -154,6 +174,7 @@ const DESKTOP_APPS = [
     },
     {
         key: 'guide',
+        group: 'pengaturan',
         title: 'Panduan Mudah',
         desc: 'Petunjuk singkat pemakaian',
         icon: BookOpen,
@@ -404,74 +425,117 @@ export default function DesktopOS({ mode }) {
                         </div>
                     )}
 
-                    {/* Bar Identitas Toko, Ringkasan Inline & Role Switcher */}
-                    <div className="bg-white border border-slate-300/90 rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-2xs shrink-0">
-                        <div className="flex items-center gap-3.5">
-                            <span className="w-11 h-11 rounded-xl bg-blue-700 text-white flex items-center justify-center font-bold text-sm shrink-0">
-                                KS
-                            </span>
-                            <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
-                                    <h1 className="text-xl lg:text-2xl font-bold text-slate-900 tracking-tight">
-                                        {userRole === 'superuser' ? 'Control Panel Superuser' : state.tenant?.name}
-                                    </h1>
-                                    <span className="text-xs px-2.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-semibold text-slate-600 uppercase">
-                                        {userRole}
-                                    </span>
+                    {/* Bar Identitas Toko, Ringkasan Inline & Shortcut Landing Page */}
+                    <div className="bg-white border border-slate-300/90 rounded-2xl px-4 sm:px-5 py-4 flex flex-col gap-3.5 shadow-2xs shrink-0">
+                        <div className="flex flex-wrap items-center justify-between gap-3.5">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-700 text-white flex items-center justify-center font-bold text-sm shrink-0">
+                                    KS
+                                </span>
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0" />
+                                        <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-slate-900 tracking-tight truncate">
+                                            {userRole === 'superuser' ? 'Control Panel Superuser' : state.tenant?.name}
+                                        </h1>
+                                        <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-semibold text-slate-600 uppercase">
+                                            {userRole}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5 truncate">
+                                        {userRole === 'superuser'
+                                            ? 'laundry.kapansaja.com · Manajemen mitra UMKM, cabang, dan langganan'
+                                            : `${activeBranch?.name || 'Cabang Utama'} · Radius Absen GPS ${activeBranch?.gps_radius_meters || 300}m`}
+                                    </p>
                                 </div>
-                                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                                    {userRole === 'superuser'
-                                        ? 'laundry.kapansaja.com · Manajemen mitra UMKM, cabang, dan langganan'
-                                        : `${activeBranch?.name || 'Cabang Utama'}, Radius Absen GPS: ${activeBranch?.gps_radius_meters || 300}m`}
-                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                {userRole === 'owner' && (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => openWindow('branches', 'profile')}
+                                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs sm:text-sm font-semibold transition"
+                                        >
+                                            <Globe className="w-4 h-4" />
+                                            <span>Atur Landing Page</span>
+                                        </button>
+                                        {state.tenant?.slug && (
+                                            <a
+                                                href={`/l/${state.tenant.slug}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold transition"
+                                            >
+                                                <ExternalLink className="w-3.5 h-3.5" />
+                                                <span className="hidden sm:inline">Lihat Web Toko</span>
+                                                <span className="sm:hidden">Web</span>
+                                            </a>
+                                        )}
+                                    </div>
+                                )}
+
+                                {isDemo && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="text-xs font-medium text-slate-500 mr-1">Uji peran:</span>
+                                        {[
+                                            { r: 'owner', l: 'Pemilik' },
+                                            { r: 'cashier', l: 'Kasir' },
+                                            { r: 'production', l: 'Produksi' },
+                                            { r: 'courier', l: 'Kurir' },
+                                        ].map((item) => (
+                                            <button
+                                                key={item.r}
+                                                onClick={() => handleDemoRoleSwitch(item.r)}
+                                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition border ${
+                                                    userRole === item.r
+                                                        ? 'bg-blue-700 text-white border-blue-700'
+                                                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                                }`}
+                                            >
+                                                {item.l}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-4">
-                            {userRole !== 'superuser' && (
-                                <div className="hidden xl:flex items-center gap-5 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
-                                    <div>
-                                        <span className="text-xs text-slate-500 block">Omzet Lunas</span>
-                                        <span className="font-bold text-slate-900 tabular-nums">{formatRp(state.metrics?.branch_revenue)}</span>
-                                    </div>
-                                    <div className="h-7 w-px bg-slate-200" />
-                                    <div>
-                                        <span className="text-xs text-slate-500 block">Cucian Proses</span>
-                                        <span className="font-bold text-blue-700 tabular-nums">{inProcessCount} Nota</span>
-                                    </div>
-                                    <div className="h-7 w-px bg-slate-200" />
-                                    <div>
-                                        <span className="text-xs text-slate-500 block">Siap di Rak</span>
-                                        <span className="font-bold text-emerald-700 tabular-nums">{readyCount} Nota</span>
-                                    </div>
-                                </div>
-                            )}
-
-                            {isDemo && (
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-xs font-medium text-slate-500 mr-1">Uji peran:</span>
-                                    {[
-                                        { r: 'owner', l: 'Pemilik' },
-                                        { r: 'cashier', l: 'Kasir' },
-                                        { r: 'production', l: 'Produksi' },
-                                        { r: 'courier', l: 'Kurir' },
-                                    ].map((item) => (
-                                        <button
-                                            key={item.r}
-                                            onClick={() => handleDemoRoleSwitch(item.r)}
-                                            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition border ${
-                                                userRole === item.r
-                                                    ? 'bg-blue-700 text-white border-blue-700'
-                                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                                            }`}
-                                        >
-                                            {item.l}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
+                        {userRole !== 'superuser' && (
+                            <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1 border-t border-slate-100">
+                                <button
+                                    type="button"
+                                    onClick={() => userRole === 'owner' ? openWindow('reports') : openWindow('shift')}
+                                    className="text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition"
+                                >
+                                    <span className="text-[11px] text-slate-500 block">Omzet Lunas</span>
+                                    <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums truncate block">
+                                        {formatRp(state.metrics?.branch_revenue)}
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => openWindow('process')}
+                                    className="text-left px-3 py-2 rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/70 transition"
+                                >
+                                    <span className="text-[11px] text-slate-500 block">Sedang Proses</span>
+                                    <span className="text-xs sm:text-sm font-bold text-blue-700 tabular-nums block">
+                                        {inProcessCount} Nota
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => openWindow('pickup_pay')}
+                                    className="text-left px-3 py-2 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/70 transition"
+                                >
+                                    <span className="text-[11px] text-slate-500 block">Siap Diambil</span>
+                                    <span className="text-xs sm:text-sm font-bold text-emerald-700 tabular-nums block">
+                                        {readyCount} Nota
+                                    </span>
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     {/* Bar Peringatan Operasional: Overdue, Komplain Baju Hilang & Pengajuan Izin Menunggu ACC */}
@@ -537,78 +601,96 @@ export default function DesktopOS({ mode }) {
                         </div>
                     )}
 
-                    {/* Grid Ikon Aplikasi Desktop: Ringkas dengan ikon dominan & maksimal 4 kartu per baris */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
-                        {visibleApps.map((app) => {
-                            const Icon = app.icon;
-                            const badgeCount = app.badge ? app.badge(state) : 0;
-                            const isOpen = windows.some((w) => w.key === app.key);
-                            const hasOverdueChip = app.key === 'process' && overdueCount > 0;
-                            const hasComplaintChip = app.key === 'pickup_pay' && openComplaintsCount > 0;
+                    {/* Menu Aplikasi Dikelompokkan Berdasarkan Fungsi Agar Mudah Dipahami */}
+                    <div className="space-y-6 pb-4">
+                        {APP_GROUPS.map((grp) => {
+                            const groupApps = visibleApps.filter((a) => a.group === grp.key);
+                            if (groupApps.length === 0) return null;
 
                             return (
-                                <button
-                                    key={app.key}
-                                    onClick={() => openWindow(app.key)}
-                                    className={`group relative bg-white hover:bg-slate-50/90 rounded-2xl p-4 sm:p-5 border transition-all text-left flex flex-col items-start gap-3.5 shadow-2xs hover:shadow-md ${
-                                        isOpen ? 'border-blue-700 ring-2 ring-blue-700/15' : 'border-slate-300/80 hover:border-slate-400'
-                                    }`}
-                                >
-                                    <div className="flex items-start justify-between w-full gap-2">
-                                        <div
-                                            className={`w-16 h-16 rounded-2xl border flex items-center justify-center transition group-hover:scale-105 ${app.iconBg}`}
-                                        >
-                                            <Icon className="w-9 h-9 sm:w-10 sm:h-10" strokeWidth={1.75} />
-                                        </div>
+                                <section key={grp.key} className="space-y-2.5">
+                                    <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
+                                        <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-700">
+                                            {grp.title}
+                                        </h2>
+                                        <span className="text-xs text-slate-500">{grp.subtitle}</span>
+                                    </div>
 
-                                        <div className="flex flex-col items-end gap-1">
-                                            {badgeCount > 0 && (
-                                                <span
-                                                    className={`min-w-[26px] h-[26px] px-2 rounded-lg text-white font-semibold text-xs flex items-center justify-center tabular-nums ${
-                                                        hasOverdueChip ? 'bg-red-600' : 'bg-blue-700'
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                                        {groupApps.map((app) => {
+                                            const Icon = app.icon;
+                                            const badgeCount = app.badge ? app.badge(state) : 0;
+                                            const isOpen = windows.some((w) => w.key === app.key);
+                                            const hasOverdueChip = app.key === 'process' && overdueCount > 0;
+                                            const hasComplaintChip = app.key === 'pickup_pay' && openComplaintsCount > 0;
+
+                                            return (
+                                                <button
+                                                    key={app.key}
+                                                    onClick={() => openWindow(app.key)}
+                                                    className={`group relative bg-white hover:bg-slate-50/90 rounded-2xl p-3.5 sm:p-5 border transition-all text-left flex flex-col items-start gap-3 shadow-2xs hover:shadow-md ${
+                                                        isOpen ? 'border-blue-700 ring-2 ring-blue-700/15' : 'border-slate-300/80 hover:border-slate-400'
                                                     }`}
                                                 >
-                                                    {badgeCount}
-                                                </span>
-                                            )}
-                                            {hasOverdueChip && (
-                                                <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold">
-                                                    {overdueCount} Telat
-                                                </span>
-                                            )}
-                                            {hasComplaintChip && (
-                                                <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">
-                                                    {openComplaintsCount} Komplain
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
+                                                    <div className="flex items-start justify-between w-full gap-2">
+                                                        <div
+                                                            className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border flex items-center justify-center transition group-hover:scale-105 ${app.iconBg}`}
+                                                        >
+                                                            <Icon className="w-6 h-6 sm:w-8 sm:h-8" strokeWidth={1.75} />
+                                                        </div>
 
-                                    <div>
-                                        <div className="text-[15px] sm:text-base font-bold text-slate-900 leading-snug group-hover:text-blue-700 transition">
-                                            {app.title}
-                                        </div>
-                                        <div className="text-xs sm:text-[13px] text-slate-600 mt-1 leading-snug">{app.desc}</div>
+                                                        <div className="flex flex-col items-end gap-1">
+                                                            {badgeCount > 0 && (
+                                                                <span
+                                                                    className={`min-w-[24px] h-[24px] px-2 rounded-lg text-white font-semibold text-xs flex items-center justify-center tabular-nums ${
+                                                                        hasOverdueChip ? 'bg-red-600' : 'bg-blue-700'
+                                                                    }`}
+                                                                >
+                                                                    {badgeCount}
+                                                                </span>
+                                                            )}
+                                                            {hasOverdueChip && (
+                                                                <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] sm:text-[11px] font-bold">
+                                                                    {overdueCount} Telat
+                                                                </span>
+                                                            )}
+                                                            {hasComplaintChip && (
+                                                                <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] sm:text-[11px] font-bold">
+                                                                    {openComplaintsCount} Komplain
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+
+                                                    <div>
+                                                        <div className="text-sm sm:text-base font-bold text-slate-900 leading-snug group-hover:text-blue-700 transition">
+                                                            {app.title}
+                                                        </div>
+                                                        <div className="text-[11px] sm:text-[13px] text-slate-600 mt-0.5 leading-snug">{app.desc}</div>
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
                                     </div>
-                                </button>
+                                </section>
                             );
                         })}
                     </div>
                 </div>
             </main>
 
-            {/* JENDELA MODAL WINDOWS 11 (Besar, Lega & Stabil Tinggi Minimumnya) */}
+            {/* JENDELA MODAL WINDOWS 11 (Full-screen di HP, Lega & Stabil di Desktop) */}
             {activeWindowObj && activeMeta && (
                 <div
                     onClick={() => closeWindow(activeWindowObj.key)}
-                    className="fixed inset-0 bottom-15 z-40 bg-slate-900/35 flex items-center justify-center p-2 sm:p-4 lg:p-6 print:hidden"
+                    className="fixed inset-0 bottom-15 z-40 bg-slate-900/35 flex items-center justify-center p-0 sm:p-4 lg:p-6 print:hidden"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className={`bg-white rounded-xl shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 flex flex-col overflow-hidden transition-all ${
+                        className={`bg-white shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 flex flex-col overflow-hidden transition-all ${
                             activeWindowObj.maximized
                                 ? 'w-full h-full max-w-none max-h-none rounded-none'
-                                : `w-[96vw] ${activeMeta.size || 'max-w-6xl min-h-[76vh]'} max-h-[88vh]`
+                                : `w-full h-full sm:h-auto sm:w-[96vw] ${activeMeta.size || 'sm:max-w-6xl sm:min-h-[76vh]'} sm:max-h-[88vh] rounded-none sm:rounded-xl`
                         }`}
                     >
                         {/* Titlebar Asli Gaya Windows Desktop */}
@@ -655,7 +737,7 @@ export default function DesktopOS({ mode }) {
                         </div>
 
                         {/* Body Jendela */}
-                        <div className="flex-1 overflow-y-auto p-5 sm:p-6 lg:p-8 bg-white select-text text-[15px] lg:text-base text-slate-800">
+                        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 bg-white select-text text-sm sm:text-[15px] lg:text-base text-slate-800">
                             {renderWindowBody(activeWindowObj.key)}
                         </div>
 

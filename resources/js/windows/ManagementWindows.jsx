@@ -2904,11 +2904,11 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                         </div>
 
                         {tForm.slug && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs sm:text-sm">
-                                <div className="truncate font-mono text-blue-900">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs sm:text-sm">
+                                <div className="min-w-0 break-all font-mono text-blue-900">
                                     {typeof window !== 'undefined' ? `${window.location.origin}/l/${tForm.slug}` : `/l/${tForm.slug}`}
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex shrink-0 items-center gap-2">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -2916,7 +2916,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                                             navigator.clipboard?.writeText(url);
                                             notify('Link landing page disalin ke clipboard!');
                                         }}
-                                        className="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+                                        className="inline-flex flex-1 sm:flex-none justify-center items-center gap-1 rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100"
                                     >
                                         <Copy className="w-3.5 h-3.5" /> Salin Link
                                     </button>
@@ -2925,7 +2925,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                                             href={`/l/${state.tenant.slug}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-1 rounded-lg bg-blue-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-800"
+                                            className="inline-flex flex-1 sm:flex-none justify-center items-center gap-1 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
                                         >
                                             <ExternalLink className="w-3.5 h-3.5" /> Buka
                                         </a>

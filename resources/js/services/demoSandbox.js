@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { localDateStr } from './dataAdapter';
+import { formatRp, localDateStr } from './dataAdapter';
 
 const VISITOR_KEY = 'kapansaja_laundry_demo_visitor';
 
@@ -429,6 +429,55 @@ async function ensureSeeded() {
     });
 }
 
+// Sama dengan WorkspaceApiController::priceOrderItems.
+async function priceDemoItems(rows, branch, orderType) {
+    let subtotal = 0;
+    let totalWeightKg = 0;
+    let maxHours = 24;
+    const items = [];
+
+    for (const row of rows) {
+        const pkg = await db.packages.get(Number(row.service_package_id));
+        let rawQty = Number(row.qty);
+        const length_m = row.length_m ? Number(row.length_m) : null;
+        const width_m = row.width_m ? Number(row.width_m) : null;
+        if (pkg.unit_type === 'm2' && length_m && width_m) {
+            rawQty = Number((length_m * width_m).toFixed(2));
+        }
+        const minQty = Math.max(0.1, Number(pkg.min_qty || 1));
+        const billableQty = pkg.unit_type === 'm2' ? rawQty : Math.max(rawQty, minQty);
+        if (pkg.unit_type === 'kg') totalWeightKg += billableQty;
+        maxHours = Math.max(maxHours, pkg.estimated_hours);
+        const lineSubtotal = Math.round(billableQty * pkg.price);
+        subtotal += lineSubtotal;
+
+        const noteParts = [];
+        if (row.item_notes && String(row.item_notes).trim()) {
+            noteParts.push(String(row.item_notes).trim());
+        }
+        if (pkg.unit_type !== 'm2' && rawQty < minQty) {
+            noteParts.push(`Aktual ${rawQty} ${pkg.unit_type}, ditagih min. ${minQty} ${pkg.unit_type}`);
+        }
+
+        items.push({
+            service_package_id: pkg.id,
+            package_name: pkg.name,
+            unit_type: pkg.unit_type,
+            qty: billableQty,
+            length_m,
+            width_m,
+            unit_price: pkg.price,
+            subtotal: lineSubtotal,
+            item_notes: noteParts.join(', '),
+        });
+    }
+
+    const deliveryFee = orderType === 'pickup_delivery'
+        ? (totalWeightKg >= branch.free_delivery_min_kg && totalWeightKg > 0 ? 0 : branch.delivery_fee_flat)
+        : 0;
+    return { items, subtotal, totalWeightKg, maxHours, deliveryFee };
+}
+
 export const demoSandboxService = {
     async switchDemoRole(role) {
         await ensureSeeded();
@@ -590,50 +639,7 @@ export const demoSandboxService = {
         }
         const customer = await db.customers.get(customerId);
 
-        let subtotal = 0;
-        let totalWeightKg = 0;
-        let maxHours = 24;
-        const items = [];
-
-        for (const row of payload.items) {
-            const pkg = await db.packages.get(Number(row.service_package_id));
-            let rawQty = Number(row.qty);
-            const length_m = row.length_m ? Number(row.length_m) : null;
-            const width_m = row.width_m ? Number(row.width_m) : null;
-            if (pkg.unit_type === 'm2' && length_m && width_m) {
-                rawQty = Number((length_m * width_m).toFixed(2));
-            }
-            const minQty = Math.max(0.1, Number(pkg.min_qty || 1));
-            const billableQty = pkg.unit_type === 'm2' ? rawQty : Math.max(rawQty, minQty);
-            if (pkg.unit_type === 'kg') totalWeightKg += billableQty;
-            maxHours = Math.max(maxHours, pkg.estimated_hours);
-            const lineSubtotal = Math.round(billableQty * pkg.price);
-            subtotal += lineSubtotal;
-
-            const noteParts = [];
-            if (row.item_notes && String(row.item_notes).trim()) {
-                noteParts.push(String(row.item_notes).trim());
-            }
-            if (pkg.unit_type !== 'm2' && rawQty < minQty) {
-                noteParts.push(`Aktual ${rawQty} ${pkg.unit_type}, ditagih min. ${minQty} ${pkg.unit_type}`);
-            }
-
-            items.push({
-                service_package_id: pkg.id,
-                package_name: pkg.name,
-                unit_type: pkg.unit_type,
-                qty: billableQty,
-                length_m,
-                width_m,
-                unit_price: pkg.price,
-                subtotal: lineSubtotal,
-                item_notes: noteParts.join(', '),
-            });
-        }
-
-        const deliveryFee = payload.order_type === 'pickup_delivery'
-            ? (totalWeightKg >= branch.free_delivery_min_kg && totalWeightKg > 0 ? 0 : branch.delivery_fee_flat)
-            : 0;
+        const { items, subtotal, totalWeightKg, maxHours, deliveryFee } = await priceDemoItems(payload.items, branch, payload.order_type);
         const discount = Number(payload.discount_amount || 0);
         const totalAmount = Math.max(0, subtotal + deliveryFee - discount);
 
@@ -721,8 +727,49 @@ export const demoSandboxService = {
         };
     },
 
+    async updateOrder(orderId, payload) {
+        const order = await db.orders.get(Number(orderId));
+        if (['voided', 'completed'].includes(order.process_status)) {
+            throw new Error('Nota yang sudah diserahkan atau dibatalkan tidak bisa diubah.');
+        }
+        if (order.payment_status === 'paid') {
+            throw new Error('Nota sudah lunas. Batalkan nota (PIN owner) lalu buat ulang bila memang salah input.');
+        }
+        const branch = await db.branches.get(order.branch_id);
+        const { items, subtotal, totalWeightKg, maxHours, deliveryFee } = await priceDemoItems(payload.items, branch, order.order_type);
+        const discount = Number(payload.discount_amount || 0);
+        const totalAmount = Math.max(0, subtotal + deliveryFee - discount);
+        await db.orders.update(order.id, {
+            items,
+            total_pieces: payload.pieces_not_counted ? null : Number(payload.total_pieces),
+            total_weight_kg: totalWeightKg,
+            parfum_choice: payload.parfum_choice,
+            precheck_condition_notes: payload.precheck_condition_notes || '',
+            subtotal_amount: subtotal,
+            delivery_fee_amount: deliveryFee,
+            discount_amount: discount,
+            total_amount: totalAmount,
+            due_at: new Date(new Date(order.created_at).getTime() + maxHours * 3600 * 1000).toISOString(),
+        });
+        await db.audit_logs.add({
+            actor_name: 'Kasir (Demo)',
+            action: 'ORDER_EDITED',
+            severity: 'warning',
+            target_ref: order.invoice_code,
+            description: `Nota ${order.invoice_code} dikoreksi: total ${formatRp(order.total_amount)} → ${formatRp(totalAmount)}.`,
+            created_at: new Date().toISOString(),
+        });
+        return { message: 'Nota berhasil dikoreksi. Cetak ulang nota untuk pelanggan.', order: await db.orders.get(order.id) };
+    },
+
     async advanceOrderStage(orderId, payload) {
         const order = await db.orders.get(Number(orderId));
+        if (['voided', 'completed'].includes(order.process_status)) {
+            throw new Error('Nota ini sudah selesai atau dibatalkan, statusnya tidak bisa diubah lagi.');
+        }
+        if (payload.next_status === 'completed' && (order.process_status !== 'ready' || order.payment_status === 'unpaid')) {
+            throw new Error('Nota belum lunas atau belum Siap Ambil. Serahkan cucian lewat jendela Ambil & Bayar.');
+        }
         const staff = await db.staff.toArray();
         const roleRow = await db.meta.get('active_role');
         const handler = payload.handler_user_id
@@ -1155,6 +1202,11 @@ export const demoSandboxService = {
         const del = await db.deliveries.get(Number(deliveryId));
         if (!del) throw new Error('Tugas kurir tidak ditemukan.');
         const targetStatus = payload.status || del.status;
+        const isFinishingDropoff = targetStatus === 'completed' && !del.completed_at && del.direction === 'dropoff' && del.order_id;
+        const delOrder = isFinishingDropoff ? await db.orders.get(Number(del.order_id)) : null;
+        if (delOrder && !['ready', 'completed', 'voided'].includes(delOrder.process_status)) {
+            throw new Error('Cucian nota ini belum Siap Ambil, jadi belum bisa diantar ke pelanggan.');
+        }
         const updates = {
             status: targetStatus,
             customer_name: payload.customer_name ?? del.customer_name,
@@ -1177,6 +1229,14 @@ export const demoSandboxService = {
         }
         if (payload.settle_cod) updates.cod_settled_to_cashier = true;
         await db.deliveries.update(del.id, updates);
+        // Sama dengan server: diantar kurir = diserahkan; COD yang menutup total ikut melunasi nota.
+        if (delOrder && delOrder.process_status !== 'voided') {
+            const orderUpdates = { process_status: 'completed', picked_up_at: delOrder.picked_up_at || new Date().toISOString() };
+            if (delOrder.payment_status === 'unpaid' && Number(updates.cod_collected_amount || 0) >= Number(delOrder.total_amount)) {
+                Object.assign(orderUpdates, { payment_status: 'paid', payment_method: 'cod', paid_at: new Date().toISOString() });
+            }
+            await db.orders.update(delOrder.id, orderUpdates);
+        }
         return { message: 'Tugas kurir diperbarui!', delivery: await db.deliveries.get(del.id) };
     },
 

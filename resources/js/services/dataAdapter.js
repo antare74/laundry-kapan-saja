@@ -37,6 +37,8 @@ export function createDataService(mode) {
             apiFetch('/api/workspace/tenant/update', { method: 'POST', body: JSON.stringify(payload) }),
         createOrder: (payload) =>
             apiFetch('/api/workspace/orders', { method: 'POST', body: JSON.stringify(payload) }),
+        updateOrder: (orderId, payload) =>
+            apiFetch(`/api/workspace/orders/${orderId}/update`, { method: 'POST', body: JSON.stringify(payload) }),
         advanceOrderStage: (orderId, payload) =>
             apiFetch(`/api/workspace/orders/${orderId}/stage`, { method: 'POST', body: JSON.stringify(payload) }),
         payOrder: (orderId, payload) =>
@@ -264,6 +266,14 @@ export function localDateStr(date = new Date()) {
  */
 export function formatPieces(order, unit = 'Pcs') {
     return order?.total_pieces ? `${order.total_pieces} ${unit}` : 'Tidak dihitung';
+}
+
+/** Link wa.me ke nomor pelanggan (08xx → 628xx) dengan pesan terisi. */
+export function buildWaUrl(phone, text) {
+    const cleanPhone = String(phone || '')
+        .replace(/[^0-9]/g, '')
+        .replace(/^0/, '62');
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
 
 export function formatRp(num) {

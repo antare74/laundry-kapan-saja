@@ -3225,6 +3225,7 @@ const METHOD_LABELS = {
     qris_toko: 'QRIS Toko',
     transfer: 'Transfer Bank',
     deposit: 'Potong Deposit',
+    cod: 'COD Kurir',
     cash_or_owner: 'Laci / Rekening Owner',
     payroll: 'Pembayaran Gaji',
     other: 'Lainnya',

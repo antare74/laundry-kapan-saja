@@ -1,14 +1,10 @@
 import React, { useState } from 'react';
 import { Printer, MessageCircle, Smartphone, Bluetooth, X, CheckCircle2 } from 'lucide-react';
-import { buildRawBtUrl, formatPieces, formatRp } from '../services/dataAdapter';
+import { buildRawBtUrl, buildWaUrl, formatPieces, formatRp } from '../services/dataAdapter';
 
 export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClose }) {
     const [tab, setTab] = useState('receipt');
     if (!order) return null;
-
-    const cleanPhone = String(order.customer?.phone_wa || '')
-        .replace(/[^0-9]/g, '')
-        .replace(/^0/, '62');
 
     const waText = [
         `Halo Kak *${order.customer?.name || 'Pelanggan'}* 👋`,
@@ -29,7 +25,7 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
         .filter((line) => line !== null)
         .join('\n');
 
-    const waDeepLink = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(waText)}`;
+    const waDeepLink = buildWaUrl(order.customer?.phone_wa, waText);
     const rawBtLink = buildRawBtUrl(order, tenant?.name, branch);
 
     return (

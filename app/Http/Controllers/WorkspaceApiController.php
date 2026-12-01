@@ -299,59 +299,8 @@ class WorkspaceApiController extends Controller
                 ]);
             }
 
-            $subtotal = 0;
-            $totalWeightKg = 0;
-            $maxHours = 24;
-            $preparedItems = [];
-
-            foreach ($validated['items'] as $row) {
-                $pkg = ServicePackage::findOrFail($row['service_package_id']);
-                $rawQty = (float) $row['qty'];
-                $length = isset($row['length_m']) ? (float) $row['length_m'] : null;
-                $width = isset($row['width_m']) ? (float) $row['width_m'] : null;
-
-                if ($pkg->unit_type === 'm2' && $length && $width) {
-                    $rawQty = round($length * $width, 2);
-                }
-
-                $minQty = max(0.1, (float) ($pkg->min_qty ?: 1));
-                $billableQty = $pkg->unit_type === 'm2' ? $rawQty : max($rawQty, $minQty);
-
-                if ($pkg->unit_type === 'kg') {
-                    $totalWeightKg += $billableQty;
-                }
-
-                $noteParts = [];
-                if (! empty($row['item_notes'])) {
-                    $noteParts[] = trim((string) $row['item_notes']);
-                }
-                if ($pkg->unit_type !== 'm2' && $rawQty < $minQty) {
-                    $noteParts[] = "Aktual {$rawQty} {$pkg->unit_type}, ditagih min. {$minQty} {$pkg->unit_type}";
-                }
-
-                $maxHours = max($maxHours, $pkg->estimated_hours);
-                $lineSubtotal = (int) round($billableQty * $pkg->price);
-                $subtotal += $lineSubtotal;
-
-                $preparedItems[] = [
-                    'service_package_id' => $pkg->id,
-                    'package_name' => $pkg->name,
-                    'unit_type' => $pkg->unit_type,
-                    'qty' => $billableQty,
-                    'length_m' => $length,
-                    'width_m' => $width,
-                    'unit_price' => $pkg->price,
-                    'subtotal' => $lineSubtotal,
-                    'item_notes' => $noteParts ? implode(', ', $noteParts) : null,
-                ];
-            }
-
-            $deliveryFee = 0;
-            if ($validated['order_type'] === 'pickup_delivery') {
-                $deliveryFee = ($totalWeightKg >= $branch->free_delivery_min_kg && $totalWeightKg > 0)
-                    ? 0
-                    : (int) $branch->delivery_fee_flat;
-            }
+            ['items' => $preparedItems, 'subtotal' => $subtotal, 'total_weight_kg' => $totalWeightKg, 'max_hours' => $maxHours, 'delivery_fee' => $deliveryFee]
+                = $this->priceOrderItems($validated['items'], $branch, $validated['order_type']);
 
             $discount = (int) ($validated['discount_amount'] ?? 0);
             if ($discount > 0 && ! $user->isOwner()) {
@@ -471,6 +420,166 @@ class WorkspaceApiController extends Controller
     }
 
     /**
+     * Koreksi nota yang salah input (berat, paket, jumlah potong, catatan, diskon) selama belum lunas.
+     * Nota lunas tetap harus dibatalkan dengan PIN owner, supaya uang yang sudah masuk tidak bisa diutak-atik.
+     */
+    public function updateOrder(Request $request, Order $order)
+    {
+        $user = $request->user();
+        abort_unless(in_array($user->role, ['owner', 'admin_branch', 'cashier'], true), 403, 'Hanya Owner, Admin Cabang, atau Kasir yang dapat mengubah nota.');
+        $this->ensureTenantWritable(Tenant::findOrFail($user->tenant_id));
+
+        $validated = $request->validate([
+            'pieces_not_counted' => ['sometimes', 'boolean'],
+            'total_pieces' => ['required_unless:pieces_not_counted,true', 'nullable', 'integer', 'min:1'],
+            'parfum_choice' => ['required', 'string', 'max:60'],
+            'discount_amount' => ['nullable', 'integer', 'min:0'],
+            'precheck_condition_notes' => ['nullable', 'string', 'max:600'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.service_package_id' => ['required', 'integer'],
+            'items.*.qty' => ['required', 'numeric', 'min:0.1'],
+            'items.*.length_m' => ['nullable', 'numeric', 'min:0.1'],
+            'items.*.width_m' => ['nullable', 'numeric', 'min:0.1'],
+            'items.*.item_notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $order = DB::transaction(function () use ($order, $validated, $user) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            abort_if(in_array($order->process_status, ['voided', 'completed'], true), 422, 'Nota yang sudah diserahkan atau dibatalkan tidak bisa diubah.');
+            abort_if($order->payment_status === 'paid', 422, 'Nota sudah lunas. Batalkan nota (PIN owner) lalu buat ulang bila memang salah input.');
+
+            $branch = Branch::findOrFail($order->branch_id);
+            ['items' => $items, 'subtotal' => $subtotal, 'total_weight_kg' => $totalWeightKg, 'max_hours' => $maxHours, 'delivery_fee' => $deliveryFee]
+                = $this->priceOrderItems($validated['items'], $branch, $order->order_type);
+            $discount = (int) ($validated['discount_amount'] ?? 0);
+            $before = ['total' => (int) $order->total_amount, 'kg' => (float) $order->total_weight_kg, 'pieces' => $order->total_pieces, 'discount' => (int) $order->discount_amount];
+
+            // ponytail: komisi tahap yang sudah tercatat tidak dihitung ulang; koreksi manual di slip gaji bila perlu.
+            $order->items()->delete();
+            foreach ($items as $item) {
+                $order->items()->create($item);
+            }
+
+            $order->update([
+                'total_pieces' => ($validated['pieces_not_counted'] ?? false) ? null : $validated['total_pieces'],
+                'total_weight_kg' => $totalWeightKg,
+                'parfum_choice' => $validated['parfum_choice'],
+                'precheck_condition_notes' => $validated['precheck_condition_notes'] ?? null,
+                'subtotal_amount' => $subtotal,
+                'delivery_fee_amount' => $deliveryFee,
+                'discount_amount' => $discount,
+                'total_amount' => max(0, $subtotal + $deliveryFee - $discount),
+                'due_at' => $order->created_at->copy()->addHours($maxHours),
+            ]);
+
+            $weightDeltaKg = $totalWeightKg - $before['kg'];
+            if ($weightDeltaKg != 0) {
+                $branch->update([
+                    'detergent_stock_ml' => max(0, $branch->detergent_stock_ml - (int) round($weightDeltaKg * $branch->detergent_ml_per_kg)),
+                ]);
+            }
+
+            Delivery::where('order_id', $order->id)->where('direction', 'dropoff')->whereNull('completed_at')->update([
+                'delivery_fee' => $deliveryFee,
+                'cod_amount_to_collect' => $order->payment_status === 'unpaid' ? $order->total_amount : 0,
+            ]);
+
+            AuditLog::create([
+                'tenant_id' => $user->tenant_id,
+                'branch_id' => $order->branch_id,
+                'actor_user_id' => $user->id,
+                'actor_name' => $user->name,
+                'action' => 'ORDER_EDITED',
+                'severity' => 'warning',
+                'target_ref' => $order->invoice_code,
+                'description' => "Nota {$order->invoice_code} dikoreksi: total Rp ".number_format($before['total'], 0, ',', '.')
+                    .' → Rp '.number_format($order->total_amount, 0, ',', '.')
+                    .", berat {$before['kg']} → {$totalWeightKg} kg"
+                    .', potong '.($before['pieces'] ?? 'tidak dihitung').' → '.($order->total_pieces ?? 'tidak dihitung')
+                    .', diskon Rp '.number_format($before['discount'], 0, ',', '.').' → Rp '.number_format($discount, 0, ',', '.').'.',
+            ]);
+
+            return $order->load(['items', 'customer', 'branch', 'photos']);
+        });
+
+        $data = $order->toArray();
+        $data['tracking_url'] = url('/nota/'.$order->public_tracking_token);
+
+        return response()->json(['message' => 'Nota berhasil dikoreksi. Cetak ulang nota untuk pelanggan.', 'order' => $data]);
+    }
+
+    /**
+     * Harga nota dihitung ulang di server dari tarif paket (dipakai saat buat & edit nota).
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array{items: array<int, array<string, mixed>>, subtotal: int, total_weight_kg: float, max_hours: int, delivery_fee: int}
+     */
+    private function priceOrderItems(array $rows, Branch $branch, string $orderType): array
+    {
+        $subtotal = 0;
+        $totalWeightKg = 0;
+        $maxHours = 24;
+        $preparedItems = [];
+
+        foreach ($rows as $row) {
+            $pkg = ServicePackage::findOrFail($row['service_package_id']);
+            $rawQty = (float) $row['qty'];
+            $length = isset($row['length_m']) ? (float) $row['length_m'] : null;
+            $width = isset($row['width_m']) ? (float) $row['width_m'] : null;
+
+            if ($pkg->unit_type === 'm2' && $length && $width) {
+                $rawQty = round($length * $width, 2);
+            }
+
+            $minQty = max(0.1, (float) ($pkg->min_qty ?: 1));
+            $billableQty = $pkg->unit_type === 'm2' ? $rawQty : max($rawQty, $minQty);
+
+            if ($pkg->unit_type === 'kg') {
+                $totalWeightKg += $billableQty;
+            }
+
+            $noteParts = [];
+            if (! empty($row['item_notes'])) {
+                $noteParts[] = trim((string) $row['item_notes']);
+            }
+            if ($pkg->unit_type !== 'm2' && $rawQty < $minQty) {
+                $noteParts[] = "Aktual {$rawQty} {$pkg->unit_type}, ditagih min. {$minQty} {$pkg->unit_type}";
+            }
+
+            $maxHours = max($maxHours, $pkg->estimated_hours);
+            $lineSubtotal = (int) round($billableQty * $pkg->price);
+            $subtotal += $lineSubtotal;
+
+            $preparedItems[] = [
+                'service_package_id' => $pkg->id,
+                'package_name' => $pkg->name,
+                'unit_type' => $pkg->unit_type,
+                'qty' => $billableQty,
+                'length_m' => $length,
+                'width_m' => $width,
+                'unit_price' => $pkg->price,
+                'subtotal' => $lineSubtotal,
+                'item_notes' => $noteParts ? implode(', ', $noteParts) : null,
+            ];
+        }
+
+        $deliveryFee = 0;
+        if ($orderType === 'pickup_delivery') {
+            $deliveryFee = ($totalWeightKg >= $branch->free_delivery_min_kg && $totalWeightKg > 0)
+                ? 0
+                : (int) $branch->delivery_fee_flat;
+        }
+
+        return [
+            'items' => $preparedItems,
+            'subtotal' => $subtotal,
+            'total_weight_kg' => $totalWeightKg,
+            'max_hours' => $maxHours,
+            'delivery_fee' => $deliveryFee,
+        ];
+    }
+
+    /**
      * Isi data URL dari browser tidak dipercaya: hanya gambar webp/jpeg/png asli yang diterima.
      *
      * @return array{bytes: string, extension: string}|null
@@ -508,6 +617,14 @@ class WorkspaceApiController extends Controller
             : $user;
 
         DB::transaction(function () use ($order, $validated, $handler) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            abort_if(in_array($order->process_status, ['voided', 'completed'], true), 422, 'Nota ini sudah selesai atau dibatalkan, statusnya tidak bisa diubah lagi.');
+            // Serah terima ke pelanggan hanya boleh setelah lunas, supaya papan proses tidak jadi jalan pintas melewati kasir.
+            abort_if(
+                $validated['next_status'] === 'completed' && ($order->process_status !== 'ready' || $order->payment_status === 'unpaid'),
+                422,
+                'Nota belum lunas atau belum Siap Ambil. Serahkan cucian lewat jendela Ambil & Bayar.'
+            );
             $order->load('items');
             $prevStatus = $order->process_status;
             $nextStatus = $validated['next_status'];
@@ -1307,6 +1424,12 @@ class WorkspaceApiController extends Controller
         ]);
 
         $targetStatus = $validated['status'] ?? $delivery->status;
+        $isFinishingDropoff = $targetStatus === 'completed' && ! $delivery->completed_at && $delivery->direction === 'dropoff' && $delivery->order_id;
+        abort_if(
+            $isFinishingDropoff && ! in_array(Order::find($delivery->order_id)?->process_status, ['ready', 'completed', 'voided', null], true),
+            422,
+            'Cucian nota ini belum Siap Ambil, jadi belum bisa diantar ke pelanggan.'
+        );
         $hasCourierKey = array_key_exists('courier_user_id', $validated);
         abort_if(
             $targetStatus === 'completed' && ! $hasCourierKey && ! $delivery->courier_user_id && $request->user()->role !== 'courier',
@@ -1355,9 +1478,34 @@ class WorkspaceApiController extends Controller
             }
         }
 
-        $delivery->update($updates);
+        DB::transaction(function () use ($delivery, $updates, $isFinishingDropoff) {
+            $delivery->update($updates);
+
+            if ($isFinishingDropoff) {
+                $this->handOverDeliveredOrder($delivery);
+            }
+        });
 
         return response()->json(['message' => 'Tugas kurir diperbarui!', 'delivery' => $delivery->fresh()]);
+    }
+
+    /**
+     * Cucian yang sudah diantar kurir = sudah diserahkan. Bila COD yang ditagih menutup total nota, nota ikut lunas
+     * (metode "cod"; uangnya masuk laci saat kurir setor), jadi kasir tidak menagih pelanggan dua kali.
+     */
+    private function handOverDeliveredOrder(Delivery $delivery): void
+    {
+        $order = Order::lockForUpdate()->find($delivery->order_id);
+        if (! $order || $order->process_status === 'voided') {
+            return;
+        }
+
+        $updates = ['process_status' => 'completed', 'picked_up_at' => $order->picked_up_at ?? now()];
+        if ($order->payment_status === 'unpaid' && (int) $delivery->cod_collected_amount >= (int) $order->total_amount) {
+            $updates += ['payment_status' => 'paid', 'payment_method' => 'cod', 'paid_at' => now()];
+        }
+
+        $order->update($updates);
     }
 
     public function deleteDelivery(Request $request, Delivery $delivery)
@@ -2315,6 +2463,9 @@ class WorkspaceApiController extends Controller
             $method = $o->payment_method ?: 'cash';
             if ($method === 'deposit_rp') {
                 $method = 'deposit';
+            }
+            if ($method === 'cod') {
+                $method = 'cash';
             }
             if (array_key_exists($method, $byMethod)) {
                 $byMethod[$method] += (int) $o->total_amount;

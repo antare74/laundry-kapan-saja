@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
     AlertTriangle,
     Camera,
+    MessageCircle,
     Plus,
     Minus,
     Trash2,
@@ -26,7 +27,7 @@ import {
     Archive,
     StickyNote,
 } from 'lucide-react';
-import { compressImageToWebP, formatPieces, formatRp, getDueInfo } from '../services/dataAdapter';
+import { buildWaUrl, compressImageToWebP, formatPieces, formatRp, getDueInfo } from '../services/dataAdapter';
 import { CourierRouteMap, GojekPinPicker } from '../components/GojekStyleMap';
 
 const CUSTOM_NOTE_PRESETS = [
@@ -874,11 +875,202 @@ const COMPLAINT_TYPE_LABELS = {
     other: 'Komplain Lainnya',
 };
 
-export function PickupPayWindow({ state, service, notify, reload, onOpenReceipt, initialTab }) {
+const DEFAULT_PARFUM_OPTIONS = ['Sakura Fresh', 'Sakura Lembut', 'Akasia Strong', 'Downy Mistik', 'Tanpa Parfum'];
+
+// Catatan "Aktual x kg, ditagih min. y kg" ditambahkan server; dibuang agar tidak dobel saat nota disimpan ulang.
+const stripAutoMinNote = (note) => String(note || '').replace(/(,\s*)?Aktual [\d.]+ \w+, ditagih min\. [\d.]+ \w+$/, '');
+
+function OrderEditForm({ order, state, service, notify, reload, onClose }) {
+    const packages = (state.packages || []).filter((p) => p.is_active !== false || (order.items || []).some((it) => it.service_package_id === p.id));
+    const [rows, setRows] = useState(() =>
+        (order.items || []).map((it) => ({
+            service_package_id: it.service_package_id,
+            qty: it.qty,
+            length_m: it.length_m || '',
+            width_m: it.width_m || '',
+            item_notes: stripAutoMinNote(it.item_notes),
+        }))
+    );
+    const [notCounted, setNotCounted] = useState(order.total_pieces == null);
+    const [pieces, setPieces] = useState(order.total_pieces || '');
+    const [parfum, setParfum] = useState(order.parfum_choice || '');
+    const [notes, setNotes] = useState(order.precheck_condition_notes || '');
+    const [discount, setDiscount] = useState(order.discount_amount || 0);
+    const [saving, setSaving] = useState(false);
+    const formRef = React.useRef(null);
+    useEffect(() => {
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, []);
+
+    const baseParfum = state.tenant?.parfum_options?.length ? state.tenant.parfum_options : DEFAULT_PARFUM_OPTIONS;
+    const parfumOptions = parfum && !baseParfum.includes(parfum) ? [...baseParfum, parfum] : baseParfum;
+    const pkgOf = (id) => packages.find((p) => p.id === Number(id));
+    const setRow = (i, patch) => setRows(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+
+    // Perkiraan saja; total final dihitung ulang server (termasuk ongkir).
+    const estimate =
+        rows.reduce((sum, r) => {
+            const pkg = pkgOf(r.service_package_id);
+            if (!pkg) return sum;
+            const qty = pkg.unit_type === 'm2' && r.length_m && r.width_m ? r.length_m * r.width_m : Number(r.qty || 0);
+            const billable = pkg.unit_type === 'm2' ? qty : Math.max(qty, Number(pkg.min_qty || 1));
+            return sum + Math.round(billable * pkg.price);
+        }, 0) +
+        Number(order.delivery_fee_amount || 0) -
+        Number(discount || 0);
+
+    const handleSave = async (e) => {
+        e.preventDefault();
+        if (!notCounted && !(Number(pieces) >= 1)) {
+            notify('Isi Jumlah Potong, atau centang "Tidak dihitung".', 'error');
+            return;
+        }
+        setSaving(true);
+        try {
+            const res = await service.updateOrder(order.id, {
+                pieces_not_counted: notCounted,
+                total_pieces: notCounted ? null : Number(pieces),
+                parfum_choice: parfum,
+                precheck_condition_notes: notes,
+                discount_amount: Number(discount || 0),
+                items: rows.map((r) => {
+                    const isM2 = pkgOf(r.service_package_id)?.unit_type === 'm2';
+                    return {
+                        service_package_id: Number(r.service_package_id),
+                        qty: isM2 && r.length_m && r.width_m ? Number(r.length_m) * Number(r.width_m) : Number(r.qty),
+                        length_m: isM2 ? Number(r.length_m) || null : null,
+                        width_m: isM2 ? Number(r.width_m) || null : null,
+                        item_notes: r.item_notes,
+                    };
+                }),
+            });
+            notify(res.message);
+            onClose();
+            await reload();
+        } catch (err) {
+            notify(err.message, 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <form ref={formRef} onSubmit={handleSave} className="bg-blue-50/70 border border-blue-300 rounded-xl p-5 space-y-4 text-sm">
+            <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-blue-900 font-semibold text-sm sm:text-base">
+                    <Edit3 className="w-5 h-5 text-blue-700" />
+                    Koreksi Nota {order.invoice_code} ({order.customer?.name})
+                </div>
+                <button type="button" onClick={onClose} className="text-sm text-blue-700 font-medium">
+                    Tutup
+                </button>
+            </div>
+
+            <div className="space-y-2">
+                {rows.map((r, i) => {
+                    const pkg = pkgOf(r.service_package_id);
+                    return (
+                        <div key={i} className="grid sm:grid-cols-12 gap-2 items-center bg-white border border-slate-200 rounded-lg p-2.5">
+                            <select
+                                value={r.service_package_id}
+                                onChange={(e) => setRow(i, { service_package_id: Number(e.target.value) })}
+                                className="sm:col-span-5 px-3 py-2 rounded-lg border border-slate-300 bg-white font-medium"
+                            >
+                                {packages.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                        {p.name} ({formatRp(p.price)}/{p.unit_type})
+                                    </option>
+                                ))}
+                            </select>
+                            {pkg?.unit_type === 'm2' ? (
+                                <div className="sm:col-span-3 flex items-center gap-1">
+                                    <input type="number" step="0.1" min="0.1" value={r.length_m} onChange={(e) => setRow(i, { length_m: e.target.value })} placeholder="P (m)" className="w-full px-2 py-2 rounded-lg border border-slate-300" />
+                                    <span>×</span>
+                                    <input type="number" step="0.1" min="0.1" value={r.width_m} onChange={(e) => setRow(i, { width_m: e.target.value })} placeholder="L (m)" className="w-full px-2 py-2 rounded-lg border border-slate-300" />
+                                </div>
+                            ) : (
+                                <div className="sm:col-span-3 flex items-center gap-1.5">
+                                    <input type="number" step="0.1" min="0.1" required value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300 font-semibold" />
+                                    <span className="text-slate-600">{pkg?.unit_type}</span>
+                                </div>
+                            )}
+                            <input value={r.item_notes} onChange={(e) => setRow(i, { item_notes: e.target.value })} placeholder="Catatan item" className="sm:col-span-3 px-3 py-2 rounded-lg border border-slate-300" />
+                            <button
+                                type="button"
+                                disabled={rows.length === 1}
+                                onClick={() => setRows(rows.filter((_, idx) => idx !== i))}
+                                className="sm:col-span-1 justify-self-end p-2 rounded-lg text-slate-500 hover:text-red-600 disabled:opacity-30"
+                                title="Hapus baris"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                            </button>
+                        </div>
+                    );
+                })}
+                <button
+                    type="button"
+                    onClick={() => setRows([...rows, { service_package_id: packages[0]?.id, qty: 1, length_m: '', width_m: '', item_notes: '' }])}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-semibold flex items-center gap-1"
+                >
+                    <Plus className="w-4 h-4" /> Tambah Layanan
+                </button>
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-3">
+                <div>
+                    <label className="block font-medium text-slate-600 mb-1">Jumlah Potong</label>
+                    <input type="number" min="1" disabled={notCounted} value={notCounted ? '' : pieces} onChange={(e) => setPieces(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100" />
+                    <label className="mt-1 flex items-center gap-2 text-slate-700">
+                        <input type="checkbox" checked={notCounted} onChange={(e) => setNotCounted(e.target.checked)} /> Tidak dihitung
+                    </label>
+                </div>
+                <div>
+                    <label className="block font-medium text-slate-600 mb-1">Parfum</label>
+                    <select value={parfum} onChange={(e) => setParfum(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                        {parfumOptions.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                    </select>
+                </div>
+                <div>
+                    <label className="block font-medium text-slate-600 mb-1">Potongan Diskon (Rp)</label>
+                    <input type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+                </div>
+            </div>
+            <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Catatan kondisi awal" className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-blue-200 pt-3">
+                <div className="text-slate-700">
+                    Perkiraan total baru: <strong className="text-slate-900">{formatRp(Math.max(0, estimate))}</strong>{' '}
+                    <span className="text-slate-500">(sebelumnya {formatRp(order.total_amount)})</span>
+                    <div className="text-xs text-amber-800">Koreksi dicatat di Log Keamanan owner. Cetak ulang nota untuk pelanggan.</div>
+                </div>
+                <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold disabled:opacity-60">
+                    {saving ? 'Menyimpan…' : 'Simpan Koreksi'}
+                </button>
+            </div>
+        </form>
+    );
+}
+
+function readyWaText(order, tenant) {
+    return [
+        `Halo Kak *${order.customer?.name || 'Pelanggan'}* 👋`,
+        `Cucian nota *${order.invoice_code}* di *${tenant?.name || 'laundry kami'}* sudah *SELESAI* dan siap diambil${order.branch?.name ? ` di ${order.branch.name}` : ''}.`,
+        `💰 Total: ${formatRp(order.total_amount)} (${order.payment_status === 'paid' ? 'LUNAS' : order.payment_status === 'b2b_billed' ? 'TAGIHAN BULANAN' : 'BELUM BAYAR'})`,
+        order.tracking_url ? `🧾 Nota digital: ${order.tracking_url}` : null,
+        'Terima kasih 🙏',
+    ]
+        .filter(Boolean)
+        .join('\n');
+}
+
+export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpenReceipt, initialTab }) {
     const [viewTab, setViewTab] = useState(initialTab || 'orders');
     const [query, setQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [voidTarget, setVoidTarget] = useState(null);
+    const [editTarget, setEditTarget] = useState(null);
     const [ownerPin, setOwnerPin] = useState('');
     const [voidReason, setVoidReason] = useState('');
     const [payMethod, setPayMethod] = useState('cash');
@@ -1130,6 +1322,18 @@ export function PickupPayWindow({ state, service, notify, reload, onOpenReceipt,
                         </form>
                     )}
 
+                    {editTarget && (
+                        <OrderEditForm
+                            key={editTarget.id}
+                            order={editTarget}
+                            state={state}
+                            service={service}
+                            notify={notify}
+                            reload={reload}
+                            onClose={() => setEditTarget(null)}
+                        />
+                    )}
+
                     {complaintOrder && (
                         <form onSubmit={handleOpenComplaint} className="bg-rose-50/80 border border-rose-300 rounded-xl p-5 space-y-3.5">
                             <div className="flex items-center justify-between">
@@ -1252,6 +1456,25 @@ export function PickupPayWindow({ state, service, notify, reload, onOpenReceipt,
                                         >
                                             <Printer className="w-4 h-4" /> Nota
                                         </button>
+                                        {o.payment_status !== 'paid' && o.process_status !== 'completed' && (
+                                            <button
+                                                onClick={() => setEditTarget(o)}
+                                                className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold flex items-center gap-1.5"
+                                            >
+                                                <Edit3 className="w-4 h-4" /> Edit
+                                            </button>
+                                        )}
+                                        {o.process_status === 'ready' && o.customer?.phone_wa && (
+                                            <a
+                                                href={isDemo ? undefined : buildWaUrl(o.customer.phone_wa, readyWaText(o, state.tenant))}
+                                                onClick={isDemo ? () => notify('Mode Demo: pesan WA tidak dikirim ke nomor asli.') : undefined}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="cursor-pointer px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold flex items-center gap-1.5"
+                                            >
+                                                <MessageCircle className="w-4 h-4" /> Kabari Siap Ambil
+                                            </a>
+                                        )}
                                         <button
                                             onClick={() => {
                                                 setComplaintOrder(o);

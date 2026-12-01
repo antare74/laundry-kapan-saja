@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/ledger', [WorkspaceApiController::class, 'financialLedger']);
         Route::post('/tenant/update', [WorkspaceApiController::class, 'updateTenant']);
         Route::post('/orders', [WorkspaceApiController::class, 'createOrder']);
+        Route::post('/orders/{order}/update', [WorkspaceApiController::class, 'updateOrder']);
         Route::post('/orders/{order}/stage', [WorkspaceApiController::class, 'advanceOrderStage']);
         Route::post('/orders/{order}/pay', [WorkspaceApiController::class, 'payOrder']);
         Route::post('/orders/{order}/void', [WorkspaceApiController::class, 'voidOrder']);

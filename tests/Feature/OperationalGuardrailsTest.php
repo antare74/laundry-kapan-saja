@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CashierShift;
 use App\Models\Customer;
+use App\Models\Delivery;
 use App\Models\DepositTransaction;
 use App\Models\Expense;
 use App\Models\Order;
@@ -506,5 +507,87 @@ class OperationalGuardrailsTest extends TestCase
             'actual_counted_cash' => 0,
             'next_opening_cash' => 0,
         ])->assertForbidden();
+    }
+
+    public function test_courier_delivery_with_cod_hands_over_and_pays_the_order_once(): void
+    {
+        $packageId = $this->actingAs($this->cashier)->getJson('/api/workspace/bootstrap')->json('packages.0.id');
+        $courier = User::where('email', 'kurir@berkahlaundry.id')->firstOrFail();
+        $orderId = $this->actingAs($this->cashier)->postJson('/api/workspace/orders', [
+            'branch_id' => $this->branchId,
+            'new_customer_name' => 'Bu Antar',
+            'new_customer_phone' => '081255556666',
+            'new_customer_address' => 'Jl. Melati 5',
+            'order_type' => 'pickup_delivery',
+            'total_pieces' => 4,
+            'parfum_choice' => 'Sakura Fresh',
+            'payment_status' => 'unpaid',
+            'items' => [['service_package_id' => $packageId, 'qty' => 6]],
+        ])->assertCreated()->json('order.id');
+        $order = Order::findOrFail($orderId);
+        $delivery = Delivery::where('order_id', $orderId)->firstOrFail();
+
+        $this->actingAs($courier)->postJson("/api/workspace/deliveries/{$delivery->id}/update", ['status' => 'completed'])
+            ->assertStatus(422);
+
+        $order->update(['process_status' => 'ready']);
+        $this->actingAs($courier)->postJson("/api/workspace/deliveries/{$delivery->id}/update", ['status' => 'completed'])
+            ->assertOk();
+
+        $order->refresh();
+        $this->assertSame('paid', $order->payment_status);
+        $this->assertSame('cod', $order->payment_method);
+        $this->assertSame('completed', $order->process_status);
+
+        $shift = CashierShift::where('branch_id', $this->branchId)->where('status', 'open')->latest()->firstOrFail();
+        $cashBefore = (int) $shift->system_expected_cash;
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$orderId}/pay", ['payment_method' => 'cash'])->assertOk();
+        $this->assertSame($cashBefore, (int) $shift->fresh()->system_expected_cash);
+    }
+
+    public function test_process_board_cannot_hand_over_unpaid_or_revive_voided_orders(): void
+    {
+        $order = $this->createOrder();
+        $order->update(['process_status' => 'ready']);
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/stage", ['next_status' => 'completed'])
+            ->assertStatus(422);
+        $this->assertSame('ready', $order->fresh()->process_status);
+
+        $order->update(['payment_status' => 'paid', 'payment_method' => 'cash']);
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/stage", ['next_status' => 'completed'])
+            ->assertOk();
+
+        $voided = $this->createOrder();
+        $voided->update(['process_status' => 'voided']);
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$voided->id}/stage", ['next_status' => 'washing'])
+            ->assertStatus(422);
+        $this->assertSame('voided', $voided->fresh()->process_status);
+    }
+
+    public function test_unpaid_order_can_be_corrected_with_audit_trail_but_paid_order_cannot(): void
+    {
+        $order = $this->createOrder();
+        $item = $order->items()->firstOrFail();
+        $payload = [
+            'total_pieces' => 9,
+            'parfum_choice' => 'Sakura Fresh',
+            'items' => [['service_package_id' => $item->service_package_id, 'qty' => 8]],
+        ];
+
+        $courier = User::where('email', 'kurir@berkahlaundry.id')->firstOrFail();
+        $this->actingAs($courier)->postJson("/api/workspace/orders/{$order->id}/update", $payload)->assertForbidden();
+
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$order->id}/update", $payload)
+            ->assertOk()
+            ->assertJsonPath('order.total_pieces', 9);
+
+        $order->refresh();
+        $this->assertSame(8 * (int) $item->unit_price, (int) $order->total_amount);
+        $this->assertCount(1, $order->items);
+        $this->assertTrue(AuditLog::where('action', 'ORDER_EDITED')->where('target_ref', $order->invoice_code)->exists());
+
+        $paid = $this->createOrder('paid');
+        $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$paid->id}/update", $payload)->assertStatus(422);
     }
 }

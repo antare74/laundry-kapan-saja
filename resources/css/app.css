@@ -61,15 +61,18 @@
             0 4px 10px -3px rgb(15 23 42 / 0.3);
     }
 
-    /* Tombol sekunder putih bergaris tipis: garis & teks lebih tegas, ikon diberi aksen biru. */
-    :where(.window-panel) button.bg-white:is(.border-slate-200, .border-slate-300) {
+    /*
+     * Tombol sekunder putih bergaris tipis: garis & teks lebih tegas, ikon diberi aksen biru.
+     * Kecuali .text-slate-600: itu opsi toggle yang TIDAK dipilih, harus tetap kalah dari opsi terpilih.
+     */
+    :where(.window-panel) button.bg-white:is(.border-slate-200, .border-slate-300):not(.text-slate-600) {
         border-color: var(--color-slate-400);
         color: var(--color-slate-800);
         font-weight: 600;
         box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
     }
 
-    :where(.window-panel) button.bg-white:is(.border-slate-200, .border-slate-300) svg.lucide:not([class*='text-']) {
+    :where(.window-panel) button.bg-white:is(.border-slate-200, .border-slate-300):not(.text-slate-600) svg.lucide:not([class*='text-']) {
         color: var(--color-blue-700);
     }
 
@@ -93,6 +96,40 @@
     :where(.window-panel) button.border-amber-200 {
         border-color: var(--color-amber-400);
         color: var(--color-amber-900);
+    }
+
+    /* Opsi toggle yang dipilih (latar warna lembut + garis -300): garis berwarna lebih tebal. */
+    :where(.window-panel) button.bg-amber-50:is(.border-amber-300, .border-amber-400) {
+        border-color: var(--color-amber-500);
+        color: var(--color-amber-900);
+        box-shadow: 0 0 0 1px var(--color-amber-500);
+    }
+
+    :where(.window-panel) button.bg-emerald-50:is(.border-emerald-300, .border-emerald-400) {
+        border-color: var(--color-emerald-600);
+        color: var(--color-emerald-900);
+        box-shadow: 0 0 0 1px var(--color-emerald-600);
+    }
+
+    :where(.window-panel) button.bg-blue-50:is(.border-blue-300, .border-blue-400) {
+        border-color: var(--color-blue-600);
+        color: var(--color-blue-800);
+        box-shadow: 0 0 0 1px var(--color-blue-600);
+    }
+
+    /* Tab / filter yang sedang aktif (pola komponen: bg-white text-blue-* shadow-2xs) jadi biru solid. */
+    :where(.window-panel) button.bg-white.shadow-2xs:is(.text-blue-700, .text-blue-600) {
+        background-color: var(--color-blue-700);
+        color: var(--color-white);
+        box-shadow: 0 2px 6px -1px rgb(29 78 216 / 0.45);
+    }
+
+    :where(.window-panel) button.bg-white.shadow-2xs:is(.text-blue-700, .text-blue-600) svg.lucide {
+        color: currentColor;
+    }
+
+    :where(.window-panel) button.text-slate-600 {
+        color: var(--color-slate-700);
     }
 
     /* Tombol teks abu (mis. "Batal") terlalu pucat di layar kasir. */

@@ -1750,7 +1750,7 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
         const index = getColumnIndex(order.process_status);
         if (index < 0) return;
         const column = BOARD_COLUMNS[index];
-        const nextStatus = index === BOARD_COLUMNS.length - 1 ? 'completed' : BOARD_COLUMNS[index + 1].nextStatus;
+        const nextStatus = column.nextStatus;
         const rack = column.needRack ? rackInputs[order.id] || 'Rak A-01' : order.rack_location || '';
         updateStage(order, nextStatus, rack);
     };

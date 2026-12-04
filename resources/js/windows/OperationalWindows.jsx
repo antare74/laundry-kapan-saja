@@ -104,6 +104,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
     const [precheckNotes, setPrecheckNotes] = useState('');
     const [photoInfo, setPhotoInfo] = useState(null);
     const [submitting, setSubmitting] = useState(false);
+    const summaryRef = React.useRef(null);
 
     const [cart, setCart] = useState([]);
 
@@ -499,34 +500,49 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                         </div>
                     </div>
 
-                    <div className="grid sm:grid-cols-2 gap-3">
-                        {filteredPackages.map((pkg) => (
-                            <button
-                                key={pkg.id}
-                                type="button"
-                                onClick={() => addPackageToCart(pkg)}
-                                className="p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/30 text-left transition flex items-center justify-between gap-3 group"
-                            >
-                                <div>
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="font-semibold text-slate-800 text-sm sm:text-base">{pkg.name}</span>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                                        <span className="text-blue-600 font-semibold text-xs sm:text-sm">
-                                            {formatRp(pkg.price)} / {pkg.unit_type.toUpperCase()}
-                                        </span>
-                                        {Number(pkg.min_qty) > 1 && (
-                                            <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-                                                Min. {pkg.min_qty} {pkg.unit_type.toUpperCase()}
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                        {filteredPackages.map((pkg) => {
+                            const inCartItems = cart.filter((i) => Number(i.service_package_id) === Number(pkg.id));
+                            const inCartQty = inCartItems.reduce((sum, i) => sum + Number(i.qty || 1), 0);
+                            const isAdded = inCartItems.length > 0;
+                            return (
+                                <button
+                                    key={pkg.id}
+                                    type="button"
+                                    onClick={() => addPackageToCart(pkg)}
+                                    className={`relative p-3 sm:p-4 rounded-xl border text-left transition flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 group active:scale-[0.98] ${
+                                        isAdded
+                                            ? 'border-blue-600 bg-blue-50/55 ring-1 ring-blue-600/20'
+                                            : 'border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/30'
+                                    }`}
+                                >
+                                    <div className="min-w-0 flex-1">
+                                        <div className="font-semibold text-slate-800 text-[13px] sm:text-base leading-snug line-clamp-2 pr-6 sm:pr-0">
+                                            {pkg.name}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                            <span className="text-blue-700 font-bold text-xs sm:text-sm tabular-nums">
+                                                {formatRp(pkg.price)}/{pkg.unit_type.toUpperCase()}
                                             </span>
-                                        )}
+                                            {Number(pkg.min_qty) > 1 && (
+                                                <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] sm:text-xs font-semibold">
+                                                    Min.{pkg.min_qty}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 text-slate-600 flex items-center justify-center transition shrink-0">
-                                    <Plus className="w-5 h-5" />
-                                </div>
-                            </button>
-                        ))}
+                                    {isAdded ? (
+                                        <span className="max-sm:absolute max-sm:top-2.5 max-sm:right-2.5 shrink-0 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-blue-700 text-white text-[11px] sm:text-xs font-bold tabular-nums">
+                                            {pkg.unit_type === 'm2' ? `${inCartItems.length}x` : `${inCartQty} ${pkg.unit_type}`}
+                                        </span>
+                                    ) : (
+                                        <div className="max-sm:hidden w-10 h-10 rounded-xl bg-white border border-slate-200 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 text-slate-600 flex items-center justify-center transition shrink-0">
+                                            <Plus className="w-5 h-5" />
+                                        </div>
+                                    )}
+                                </button>
+                            );
+                        })}
                     </div>
 
                     {filteredPackages.length === 0 && (
@@ -597,8 +613,8 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
             </div>
 
             {/* Kanan: Ringkasan Nota */}
-            <div className="md:col-span-5">
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div ref={summaryRef} className="md:col-span-5 scroll-mt-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
                     <div className="font-semibold text-slate-800 text-base lg:text-lg">3. Ringkasan Nota</div>
 
                     <div className="space-y-3">
@@ -668,7 +684,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                                                     copy[idx].qty = Math.max(minInput, Number((Number(copy[idx].qty) - step).toFixed(1)));
                                                     setCart(copy);
                                                 }}
-                                                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                                                className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
                                             >
                                                 <Minus className="w-4 h-4" />
                                             </button>
@@ -682,7 +698,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                                                     copy[idx].qty = e.target.value;
                                                     setCart(copy);
                                                 }}
-                                                className="w-18 py-1.5 rounded-lg border border-slate-300 text-center font-semibold text-base"
+                                                className="w-18 py-2 sm:py-1.5 rounded-lg border border-slate-300 text-center font-semibold text-base"
                                             />
                                             <button
                                                 type="button"
@@ -692,7 +708,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                                                     copy[idx].qty = Number((Number(copy[idx].qty) + step).toFixed(1));
                                                     setCart(copy);
                                                 }}
-                                                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                                                className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
                                             >
                                                 <Plus className="w-4 h-4" />
                                             </button>
@@ -853,23 +869,32 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                     <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-base shadow-2xs transition"
+                        className="hidden md:block w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-base shadow-2xs transition"
                     >
                         {submitting ? 'Menyimpan...' : 'Simpan & Cetak Nota'}
                     </button>
                 </div>
             </div>
 
-            {/* STICKY CHECKOUT BAR HP: total & tombol buat nota selalu terjangkau tanpa scroll ke bawah */}
-            <div className="md:hidden sticky -bottom-3.5 sm:-bottom-6 -mx-3.5 sm:-mx-6 -mb-3.5 sm:-mb-6 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
-                <div className="min-w-0">
-                    <div className="text-[11px] font-medium text-slate-500 leading-tight">
-                        {cart.length} Layanan · {paymentStatus === 'paid' ? 'Lunas' : 'Bayar Nanti'}
+            {/* STICKY CHECKOUT BAR HP: ketuk total untuk lompat ke ringkasan, atau langsung buat nota */}
+            <div className="md:hidden sticky -bottom-3.5 sm:-bottom-6 -mx-3.5 sm:-mx-6 -mb-3.5 sm:-mb-6 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
+                <button
+                    type="button"
+                    onClick={() => summaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="min-w-0 flex-1 text-left"
+                >
+                    <div className="text-[11px] font-semibold text-slate-500 leading-tight flex items-center gap-1">
+                        <span>{cart.length} Layanan</span>
+                        <span>·</span>
+                        <span className={paymentStatus === 'paid' ? 'text-emerald-700' : 'text-amber-700'}>
+                            {paymentStatus === 'paid' ? 'Lunas' : 'Bayar Nanti'}
+                        </span>
+                        <span className="text-blue-700">· Detail ↑</span>
                     </div>
                     <div className="text-lg font-extrabold text-blue-700 tabular-nums leading-tight truncate">
                         {formatRp(grandTotal)}
                     </div>
-                </div>
+                </button>
                 <button
                     type="submit"
                     disabled={submitting}

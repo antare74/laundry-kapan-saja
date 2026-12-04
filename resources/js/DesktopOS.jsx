@@ -27,6 +27,10 @@ import {
     ExternalLink,
     ArrowLeft,
     EllipsisVertical,
+    Home,
+    LayoutGrid,
+    ChevronRight,
+    ChevronDown,
 } from 'lucide-react';
 import { createDataService, formatRp, getDueInfo } from './services/dataAdapter';
 import ReceiptAndWaModal from './components/ReceiptAndWaModal';
@@ -301,6 +305,8 @@ export default function DesktopOS({ mode }) {
     closeFromHistoryRef.current = () => {
         if (receiptOrder) {
             setReceiptOrder(null);
+        } else if (mobileMenuOpen) {
+            setMobileMenuOpen(false);
         } else if (activeWinKey) {
             closeWindow(activeWinKey);
         }
@@ -437,29 +443,54 @@ export default function DesktopOS({ mode }) {
     const pendingLeaveCount = (state.schedules || []).filter((sc) => sc.approval_status === 'pending').length;
     const subscriptionNotice = getSubscriptionNotice(state.tenant, userRole);
 
+    const mobileTabPriority = ['pos', 'process', 'pickup_pay', 'delivery', 'attendance', 'superuser', 'guide'];
+    const mobileTabShortLabel = {
+        pos: 'Kasir',
+        process: 'Proses',
+        pickup_pay: 'Ambil',
+        delivery: 'Antar',
+        attendance: 'Absen',
+        superuser: 'Panel',
+        guide: 'Panduan',
+    };
+    const mobileBottomApps = mobileTabPriority
+        .map((key) => visibleApps.find((a) => a.key === key))
+        .filter(Boolean)
+        .slice(0, 3);
+
+    const handleMobileHome = () => {
+        setMobileMenuOpen(false);
+        if (activeWindowObj) {
+            requestCloseWindow(activeWindowObj.key);
+        }
+    };
+
     return (
-        <div className="h-dvh w-screen relative overflow-hidden flex flex-col bg-[#E8EEF5] text-slate-900 print:bg-white print:h-auto print:overflow-visible">
-            {/* APP BAR HP: pengganti taskbar Windows di layar kecil */}
-            <header className="sm:hidden shrink-0 relative z-30 bg-blue-700 text-white px-4 py-3 flex items-center gap-3 shadow-md print:hidden">
-                <span className="w-10 h-10 rounded-xl bg-white text-blue-700 flex items-center justify-center font-extrabold text-sm shrink-0">KS</span>
+        <div className="h-dvh w-screen relative overflow-hidden flex flex-col bg-[#E8EEF5] max-sm:bg-[#F1F5F9] text-slate-900 print:bg-white print:h-auto print:overflow-visible">
+            {/* APP BAR HP: gaya header aplikasi mobile */}
+            <header className="sm:hidden shrink-0 relative z-30 bg-linear-to-r from-blue-700 to-blue-600 text-white px-4 py-3 flex items-center gap-3 shadow-sm print:hidden">
+                <span className="w-10 h-10 rounded-2xl bg-white text-blue-700 flex items-center justify-center font-extrabold text-sm shadow-xs shrink-0">KS</span>
                 <div className="min-w-0 flex-1">
-                    <div className="font-bold text-base leading-tight truncate">
+                    <div className="font-bold text-[15px] leading-tight truncate">
                         {userRole === 'superuser' ? 'Control Panel Superuser' : state.tenant?.name}
                     </div>
                     {userRole !== 'superuser' && (state.branches || []).length > 1 ? (
-                        <select
-                            value={state.active_branch_id}
-                            onChange={(e) => loadWorkspace(Number(e.target.value))}
-                            className="max-w-full truncate bg-transparent text-xs font-medium text-blue-100 outline-none"
-                        >
-                            {state.branches.map((b) => (
-                                <option key={b.id} value={b.id} className="text-slate-900">
-                                    {b.name}
-                                </option>
-                            ))}
-                        </select>
+                        <label className="inline-flex items-center gap-1 mt-1 bg-white/15 active:bg-white/25 rounded-full px-2.5 py-0.5 max-w-full">
+                            <select
+                                value={state.active_branch_id}
+                                onChange={(e) => loadWorkspace(Number(e.target.value))}
+                                className="max-w-full truncate bg-transparent text-[11px] font-semibold text-white outline-none appearance-none pr-1"
+                            >
+                                {state.branches.map((b) => (
+                                    <option key={b.id} value={b.id} className="text-slate-900">
+                                        {b.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <ChevronDown className="w-3 h-3 text-blue-100 shrink-0 pointer-events-none" />
+                        </label>
                     ) : (
-                        <div className="text-xs font-medium text-blue-100 truncate capitalize">
+                        <div className="text-[11px] font-medium text-blue-100 truncate capitalize mt-0.5">
                             {userRole === 'superuser' ? 'laundry.kapansaja.com' : `${activeBranch?.name || 'Cabang Utama'} · ${userRole}`}
                         </div>
                     )}
@@ -468,64 +499,10 @@ export default function DesktopOS({ mode }) {
                     type="button"
                     onClick={() => setMobileMenuOpen((v) => !v)}
                     aria-label="Menu"
-                    className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center active:bg-white/15"
+                    className="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center active:bg-white/15"
                 >
                     <EllipsisVertical className="w-5 h-5" />
                 </button>
-
-                {mobileMenuOpen && (
-                    <>
-                        <div className="fixed inset-0 z-40" onClick={() => setMobileMenuOpen(false)} />
-                        <div className="absolute right-3 top-full mt-1 z-50 w-56 rounded-xl bg-white text-slate-800 shadow-xl border border-slate-200 py-1.5 text-sm">
-                            {userRole === 'owner' && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setMobileMenuOpen(false);
-                                        openWindow('branches', 'profile');
-                                    }}
-                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left font-medium active:bg-slate-100"
-                                >
-                                    <Globe className="w-4 h-4 text-blue-700" /> Atur Landing Page
-                                </button>
-                            )}
-                            {userRole === 'owner' && state.tenant?.slug && (
-                                <a
-                                    href={`/l/${state.tenant.slug}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="w-full flex items-center gap-3 px-4 py-2.5 font-medium active:bg-slate-100"
-                                >
-                                    <ExternalLink className="w-4 h-4 text-blue-700" /> Lihat Web Toko
-                                </a>
-                            )}
-                            {isDemo ? (
-                                <>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setMobileMenuOpen(false);
-                                            handleResetDemo();
-                                        }}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left font-medium active:bg-slate-100"
-                                    >
-                                        <RotateCcw className="w-4 h-4 text-blue-700" /> Reset Demo
-                                    </button>
-                                    <a href="/register" className="w-full flex items-center gap-3 px-4 py-2.5 font-semibold text-blue-700 active:bg-slate-100">
-                                        <Store className="w-4 h-4" /> Daftar Gratis
-                                    </a>
-                                </>
-                            ) : (
-                                <form method="POST" action="/logout">
-                                    <input type="hidden" name="_token" value={document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''} />
-                                    <button type="submit" className="w-full flex items-center gap-3 px-4 py-2.5 text-left font-medium text-red-700 active:bg-red-50">
-                                        <LogOut className="w-4 h-4" /> Keluar
-                                    </button>
-                                </form>
-                            )}
-                        </div>
-                    </>
-                )}
             </header>
 
             {/* AREA DESKTOP UTAMA: Mengisi layar secara penuh & lega tanpa space kosong besar */}
@@ -629,32 +606,33 @@ export default function DesktopOS({ mode }) {
                         </div>
 
                         {userRole !== 'superuser' && (
-                            <div className={`grid grid-cols-3 gap-2 sm:gap-3 sm:pt-2 sm:border-t border-slate-100 ${isDemo ? 'max-sm:pt-3 max-sm:border-t' : ''}`}>
+                            <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 sm:pt-2 sm:border-t border-slate-100 ${isDemo ? 'max-sm:pt-3 max-sm:border-t' : ''}`}>
                                 <button
                                     type="button"
                                     onClick={() => userRole === 'owner' ? openWindow('reports') : openWindow('shift')}
-                                    className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition min-w-0"
+                                    className="max-sm:col-span-2 flex items-center gap-3 text-left px-3.5 py-3 sm:px-4 sm:py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition min-w-0"
                                 >
-                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-linear-to-br from-indigo-500 to-indigo-700 text-white shadow-md shadow-indigo-600/30 flex items-center justify-center shrink-0">
+                                    <span className="w-10 h-10 rounded-xl bg-linear-to-br from-indigo-500 to-indigo-700 text-white shadow-md shadow-indigo-600/30 flex items-center justify-center shrink-0">
                                         <BadgeDollarSign className="w-5 h-5" />
                                     </span>
-                                    <div className="min-w-0 w-full">
-                                        <span className="text-[11px] sm:text-sm text-slate-500 block">Omzet Lunas</span>
-                                        <span className="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums truncate block mt-0.5">
+                                    <div className="min-w-0 flex-1">
+                                        <span className="text-xs sm:text-sm text-slate-500 block">Omzet Lunas</span>
+                                        <span className="text-base font-extrabold text-slate-900 tabular-nums truncate block mt-0.5">
                                             {formatRp(state.metrics?.branch_revenue)}
                                         </span>
                                     </div>
+                                    <ChevronRight className="w-4 h-4 text-slate-400 sm:hidden shrink-0" />
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => openWindow('process')}
-                                    className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-violet-50/60 hover:bg-violet-50 border border-violet-200/70 transition min-w-0"
+                                    className="flex items-center gap-2.5 sm:gap-3 text-left px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-violet-50/70 hover:bg-violet-50 border border-violet-200/70 transition min-w-0"
                                 >
-                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-linear-to-br from-violet-500 to-purple-700 text-white shadow-md shadow-violet-600/30 flex items-center justify-center shrink-0">
-                                        <Sparkles className="w-5 h-5" />
+                                    <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-linear-to-br from-violet-500 to-purple-700 text-white shadow-md shadow-violet-600/30 flex items-center justify-center shrink-0">
+                                        <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
                                     </span>
-                                    <div className="min-w-0 w-full">
-                                        <span className="text-[11px] sm:text-sm text-slate-600 block">Sedang Proses</span>
+                                    <div className="min-w-0 flex-1">
+                                        <span className="text-[11px] sm:text-sm text-slate-600 block truncate">Sedang Proses</span>
                                         <span className="text-sm sm:text-base font-extrabold text-violet-700 tabular-nums block mt-0.5">
                                             {inProcessCount} Nota
                                         </span>
@@ -663,13 +641,13 @@ export default function DesktopOS({ mode }) {
                                 <button
                                     type="button"
                                     onClick={() => openWindow('pickup_pay')}
-                                    className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/70 transition min-w-0"
+                                    className="flex items-center gap-2.5 sm:gap-3 text-left px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200/70 transition min-w-0"
                                 >
-                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-md shadow-emerald-600/30 flex items-center justify-center shrink-0">
-                                        <PackageCheck className="w-5 h-5" />
+                                    <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-md shadow-emerald-600/30 flex items-center justify-center shrink-0">
+                                        <PackageCheck className="w-4 h-4 sm:w-5 sm:h-5" />
                                     </span>
-                                    <div className="min-w-0 w-full">
-                                        <span className="text-[11px] sm:text-sm text-slate-600 block">Siap Diambil</span>
+                                    <div className="min-w-0 flex-1">
+                                        <span className="text-[11px] sm:text-sm text-slate-600 block truncate">Siap Diambil</span>
                                         <span className="text-sm sm:text-base font-extrabold text-emerald-700 tabular-nums block mt-0.5">
                                             {readyCount} Nota
                                         </span>
@@ -686,30 +664,33 @@ export default function DesktopOS({ mode }) {
                                 <button
                                     type="button"
                                     onClick={() => openWindow('process', 'overdue')}
-                                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition"
+                                    className="px-4 py-2.5 sm:py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs sm:text-sm flex items-center gap-2.5 shadow-2xs transition text-left"
                                 >
-                                    <Clock className="w-4 h-4" />
-                                    <span>{overdueCount} Cucian Terlambat (Overdue), Cek Sekarang</span>
+                                    <Clock className="w-4 h-4 shrink-0" />
+                                    <span className="flex-1">{overdueCount} Cucian Terlambat (Overdue), Cek Sekarang</span>
+                                    <ChevronRight className="w-4 h-4 sm:hidden shrink-0 opacity-80" />
                                 </button>
                             )}
                             {openComplaintsCount > 0 && userRole !== 'courier' && userRole !== 'production' && (
                                 <button
                                     type="button"
                                     onClick={() => openWindow('pickup_pay', 'complaints')}
-                                    className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition"
+                                    className="px-4 py-2.5 sm:py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-semibold text-xs sm:text-sm flex items-center gap-2.5 shadow-2xs transition text-left"
                                 >
-                                    <MessageSquareWarning className="w-4 h-4 text-rose-600" />
-                                    <span>{openComplaintsCount} Komplain atau Baju Hilang Aktif, Tindak Lanjuti</span>
+                                    <MessageSquareWarning className="w-4 h-4 text-rose-600 shrink-0" />
+                                    <span className="flex-1">{openComplaintsCount} Komplain atau Baju Hilang Aktif, Tindak Lanjuti</span>
+                                    <ChevronRight className="w-4 h-4 text-rose-400 sm:hidden shrink-0" />
                                 </button>
                             )}
                             {userRole === 'owner' && pendingLeaveCount > 0 && (
                                 <button
                                     type="button"
                                     onClick={() => openWindow('payroll', 'overview')}
-                                    className="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition"
+                                    className="px-4 py-2.5 sm:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-xs sm:text-sm flex items-center gap-2.5 shadow-2xs transition text-left"
                                 >
-                                    <Users className="w-4 h-4 text-amber-600" />
-                                    <span>{pendingLeaveCount} Pengajuan Izin / Cuti Menunggu ACC</span>
+                                    <Users className="w-4 h-4 text-amber-600 shrink-0" />
+                                    <span className="flex-1">{pendingLeaveCount} Pengajuan Izin / Cuti Menunggu ACC</span>
+                                    <ChevronRight className="w-4 h-4 text-amber-500 sm:hidden shrink-0" />
                                 </button>
                             )}
                         </div>
@@ -831,15 +812,17 @@ export default function DesktopOS({ mode }) {
                 </div>
             </main>
 
-            {/* JENDELA MODAL WINDOWS 11 (Full-screen sampai bawah di HP menutupi taskbar, Lega & Stabil di Desktop) */}
+            {/* JENDELA MODAL WINDOWS 11 (Di HP: full di atas bottom bar; di Desktop: jendela mengambang) */}
             {activeWindowObj && activeMeta && (
                 <div
-                    onClick={() => requestCloseWindow(activeWindowObj.key)}
-                    className="fixed inset-0 sm:bottom-15 z-[60] sm:z-40 bg-slate-900/35 flex items-center justify-center p-0 sm:p-4 lg:p-6 print:hidden"
+                    onClick={() => {
+                        if (window.innerWidth >= 640) requestCloseWindow(activeWindowObj.key);
+                    }}
+                    className="fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:inset-0 sm:bottom-15 z-40 bg-slate-900/35 flex items-center justify-center p-0 sm:p-4 lg:p-6 print:hidden"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className={`window-panel bg-white shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 max-sm:border-0 flex flex-col overflow-hidden transition-all ${
+                        className={`window-panel bg-white shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 max-sm:border-0 flex flex-col overflow-hidden transition-all max-sm:animate-[mobile-page-in_180ms_cubic-bezier(0.16,1,0.3,1)] ${
                             activeWindowObj.maximized
                                 ? 'w-full h-full max-w-none max-h-none rounded-none'
                                 : `w-full h-full sm:h-auto sm:w-[96vw] ${activeMeta.size || 'sm:max-w-6xl sm:min-h-[76vh]'} sm:max-h-[88vh] rounded-none sm:rounded-xl`
@@ -1019,9 +1002,208 @@ export default function DesktopOS({ mode }) {
                 </div>
             </footer>
 
+            {/* BOTTOM NAVIGATION BAR HP: navigasi cepat 1-tap ala aplikasi mobile */}
+            <nav
+                aria-label="Navigasi utama"
+                className="sm:hidden shrink-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-1.5 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] flex items-stretch justify-around gap-1 shadow-[0_-4px_16px_rgba(15,23,42,0.05)] print:hidden"
+            >
+                <button
+                    type="button"
+                    onClick={handleMobileHome}
+                    className={`relative flex-1 min-w-0 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition ${
+                        !activeWindowObj && !mobileMenuOpen ? 'text-blue-700' : 'text-slate-500 active:bg-slate-100'
+                    }`}
+                >
+                    <span
+                        className={`px-3 py-0.5 rounded-full transition ${
+                            !activeWindowObj && !mobileMenuOpen ? 'bg-blue-50' : ''
+                        }`}
+                    >
+                        <Home className="w-5 h-5" strokeWidth={!activeWindowObj && !mobileMenuOpen ? 2.4 : 2} />
+                    </span>
+                    <span className={`text-[10px] leading-tight truncate ${!activeWindowObj && !mobileMenuOpen ? 'font-bold' : 'font-medium'}`}>
+                        Beranda
+                    </span>
+                </button>
+
+                {mobileBottomApps.map((app) => {
+                    const Icon = app.icon;
+                    const badgeCount = app.badge ? app.badge(state) : 0;
+                    const isActive = activeWinKey === app.key && !activeWindowObj?.minimized && !mobileMenuOpen;
+                    return (
+                        <button
+                            key={app.key}
+                            type="button"
+                            onClick={() => {
+                                setMobileMenuOpen(false);
+                                openWindow(app.key);
+                            }}
+                            className={`relative flex-1 min-w-0 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition ${
+                                isActive ? 'text-blue-700' : 'text-slate-500 active:bg-slate-100'
+                            }`}
+                        >
+                            <span className={`relative px-3 py-0.5 rounded-full transition ${isActive ? 'bg-blue-50' : ''}`}>
+                                <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 2} />
+                                {badgeCount > 0 && (
+                                    <span className="absolute -top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white font-bold text-[9px] flex items-center justify-center tabular-nums ring-2 ring-white">
+                                        {badgeCount > 99 ? '99+' : badgeCount}
+                                    </span>
+                                )}
+                            </span>
+                            <span className={`text-[10px] leading-tight truncate ${isActive ? 'font-bold' : 'font-medium'}`}>
+                                {mobileTabShortLabel[app.key] || app.title}
+                            </span>
+                        </button>
+                    );
+                })}
+
+                <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen((v) => !v)}
+                    className={`relative flex-1 min-w-0 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition ${
+                        mobileMenuOpen ? 'text-blue-700' : 'text-slate-500 active:bg-slate-100'
+                    }`}
+                >
+                    <span className={`px-3 py-0.5 rounded-full transition ${mobileMenuOpen ? 'bg-blue-50' : ''}`}>
+                        <LayoutGrid className="w-5 h-5" strokeWidth={mobileMenuOpen ? 2.4 : 2} />
+                    </span>
+                    <span className={`text-[10px] leading-tight truncate ${mobileMenuOpen ? 'font-bold' : 'font-medium'}`}>Menu</span>
+                </button>
+            </nav>
+
+            {/* BOTTOM SHEET MENU HP: launcher cepat semua fitur + aksi akun */}
+            {mobileMenuOpen && (
+                <div className="sm:hidden fixed inset-0 z-[75] flex flex-col justify-end print:hidden">
+                    <div
+                        className="absolute inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+                        onClick={() => setMobileMenuOpen(false)}
+                    />
+                    <div className="relative bg-white rounded-t-3xl shadow-2xl max-h-[82dvh] flex flex-col overflow-hidden animate-[mobile-sheet-up_220ms_cubic-bezier(0.16,1,0.3,1)] pb-[env(safe-area-inset-bottom)]">
+                        <div className="pt-2.5 pb-1 flex justify-center shrink-0">
+                            <span className="w-10 h-1 rounded-full bg-slate-300" />
+                        </div>
+                        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+                            <div className="min-w-0">
+                                <div className="font-bold text-slate-900 text-base truncate">
+                                    {userRole === 'superuser' ? 'Control Panel Superuser' : state.tenant?.name}
+                                </div>
+                                <div className="text-xs text-slate-500 truncate capitalize">
+                                    {state.user?.name} · {userRole}
+                                    {activeBranch && userRole !== 'superuser' ? ` · ${activeBranch.name}` : ''}
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setMobileMenuOpen(false)}
+                                aria-label="Tutup menu"
+                                className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center active:bg-slate-200 shrink-0"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="overflow-y-auto px-4 py-4 space-y-4">
+                            <div>
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1 mb-2.5">
+                                    Semua Fitur
+                                </div>
+                                <div className="grid grid-cols-4 gap-x-2 gap-y-3.5">
+                                    {visibleApps.map((app) => {
+                                        const Icon = app.icon;
+                                        const badgeCount = app.badge ? app.badge(state) : 0;
+                                        return (
+                                            <button
+                                                key={app.key}
+                                                type="button"
+                                                onClick={() => {
+                                                    setMobileMenuOpen(false);
+                                                    openWindow(app.key);
+                                                }}
+                                                className="flex flex-col items-center gap-1.5 text-center active:scale-95 transition"
+                                            >
+                                                <div className={`relative w-12 h-12 rounded-2xl border flex items-center justify-center ${app.iconBg}`}>
+                                                    <Icon className="w-6 h-6" strokeWidth={2} />
+                                                    {badgeCount > 0 && (
+                                                        <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white font-bold text-[10px] flex items-center justify-center tabular-nums ring-2 ring-white">
+                                                            {badgeCount}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <span className="text-[11px] leading-tight font-semibold text-slate-700 line-clamp-2">
+                                                    {app.title}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div className="border-t border-slate-100 pt-3 space-y-1.5">
+                                {userRole === 'owner' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setMobileMenuOpen(false);
+                                            openWindow('branches', 'profile');
+                                        }}
+                                        className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 active:bg-slate-100 text-left font-semibold text-sm text-slate-800"
+                                    >
+                                        <Globe className="w-4 h-4 text-blue-700" />
+                                        <span className="flex-1">Atur Landing Page</span>
+                                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                                    </button>
+                                )}
+                                {userRole === 'owner' && state.tenant?.slug && (
+                                    <a
+                                        href={`/l/${state.tenant.slug}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 active:bg-slate-100 font-semibold text-sm text-slate-800"
+                                    >
+                                        <ExternalLink className="w-4 h-4 text-blue-700" />
+                                        <span className="flex-1">Lihat Web Toko</span>
+                                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                                    </a>
+                                )}
+                                {isDemo ? (
+                                    <div className="grid grid-cols-2 gap-2 pt-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setMobileMenuOpen(false);
+                                                handleResetDemo();
+                                            }}
+                                            className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white active:bg-slate-100 font-semibold text-sm text-slate-800"
+                                        >
+                                            <RotateCcw className="w-4 h-4 text-blue-700" /> Reset Demo
+                                        </button>
+                                        <a
+                                            href="/register"
+                                            className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-700 active:bg-blue-800 font-semibold text-sm text-white"
+                                        >
+                                            <Store className="w-4 h-4" /> Daftar Gratis
+                                        </a>
+                                    </div>
+                                ) : (
+                                    <form method="POST" action="/logout">
+                                        <input type="hidden" name="_token" value={document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''} />
+                                        <button
+                                            type="submit"
+                                            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 active:bg-red-100 text-red-700 font-semibold text-sm"
+                                        >
+                                            <LogOut className="w-4 h-4" /> Keluar dari Akun
+                                        </button>
+                                    </form>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {toast && (
                 <div
-                    className={`fixed bottom-18 right-5 max-sm:bottom-5 max-sm:left-4 max-sm:right-4 z-[95] max-w-md px-4 py-3 rounded-lg shadow-lg font-medium text-xs sm:text-sm border print:hidden ${
+                    className={`fixed bottom-18 right-5 max-sm:bottom-20 max-sm:left-4 max-sm:right-4 z-[95] max-w-md px-4 py-3 rounded-xl shadow-lg font-medium text-xs sm:text-sm border print:hidden ${
                         toast.type === 'error'
                             ? 'bg-red-50 text-red-900 border-red-300'
                             : 'bg-slate-900 text-white border-slate-800'

@@ -1299,24 +1299,24 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
     return (
         <div className="space-y-5 text-sm sm:text-base">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-                <div className="inline-flex rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm">
+                <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm">
                     <button
                         type="button"
                         onClick={() => setViewTab('orders')}
-                        className={`px-4 py-2 rounded-lg font-medium transition ${
+                        className={`flex-1 sm:flex-initial whitespace-nowrap px-3 sm:px-4 py-2 rounded-lg font-medium transition ${
                             viewTab === 'orders' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'
                         }`}
                     >
-                        Daftar Nota & Pengambilan ({activeOrders.length})
+                        Nota & Ambil ({activeOrders.length})
                     </button>
                     <button
                         type="button"
                         onClick={() => setViewTab('complaints')}
-                        className={`px-4 py-2 rounded-lg font-medium transition flex items-center gap-2 ${
+                        className={`flex-1 sm:flex-initial whitespace-nowrap px-3 sm:px-4 py-2 rounded-lg font-medium transition flex items-center justify-center gap-2 ${
                             viewTab === 'complaints' ? 'bg-white text-rose-700 shadow-2xs font-semibold' : 'text-slate-600'
                         }`}
                     >
-                        <span>Komplain & Baju Hilang</span>
+                        <span>Komplain & Hilang</span>
                         <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${openComplaints.length > 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
                             {openComplaints.length}
                         </span>
@@ -1634,7 +1634,7 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                                         {o.process_status === 'ready' ? (
                                             <button
                                                 onClick={() => handlePayPickup(o, true)}
-                                                className="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold"
+                                                className="max-sm:w-full px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-center"
                                             >
                                                 {o.payment_status === 'unpaid' ? 'Bayar & Serahkan' : 'Serahkan'}
                                             </button>

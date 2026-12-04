@@ -1384,8 +1384,8 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                         </button>
                     </div>
 
-                    <div className="flex flex-wrap gap-2.5 sm:gap-3 items-center justify-between">
-                        <div className="relative flex-1 min-w-[200px]">
+                    <div className="flex flex-wrap gap-2 sm:gap-3 items-center justify-between max-sm:sticky max-sm:-top-3.5 max-sm:z-20 max-sm:-mx-3.5 max-sm:px-3.5 max-sm:py-2.5 max-sm:bg-white/95 max-sm:backdrop-blur-md max-sm:border-b max-sm:border-slate-200">
+                        <div className="relative flex-1 min-w-[180px]">
                             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                             <input
                                 placeholder="Cari nama, nota, atau rak..."
@@ -1556,19 +1556,26 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                             const dueInfo = getDueInfo(o);
                             const openOrderComp = (o.complaints || []).find((c) => ['open', 'investigating'].includes(c.status));
                             return (
-                                <div key={o.id} className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3">
-                                    <div className="space-y-1.5">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-semibold text-slate-900 text-base lg:text-lg">{o.customer?.name}</span>
-                                            <span className="text-xs sm:text-sm font-mono text-slate-500">({o.invoice_code})</span>
+                                <div key={o.id} className="bg-slate-50/80 max-sm:bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3 max-sm:shadow-2xs">
+                                    <div className="space-y-1.5 min-w-0 max-sm:w-full">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                                <span className="font-bold sm:font-semibold text-slate-900 text-base lg:text-lg truncate">{o.customer?.name}</span>
+                                                <span className="text-xs sm:text-sm font-mono text-slate-500">({o.invoice_code})</span>
+                                            </div>
+                                            <span className="sm:hidden shrink-0 font-extrabold text-slate-900 text-sm tabular-nums">
+                                                {formatRp(o.total_amount)}
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                                             {o.rack_location && (
-                                                <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-xs sm:text-sm">
+                                                <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-xs sm:text-sm">
                                                     {o.rack_location}
                                                 </span>
                                             )}
                                             {dueInfo && (
                                                 <span
-                                                    className={`px-2.5 py-0.5 rounded-md font-semibold text-xs border ${
+                                                    className={`px-2 py-0.5 rounded-md font-semibold text-xs border ${
                                                         dueInfo.state === 'overdue'
                                                             ? 'bg-red-50 text-red-700 border-red-300'
                                                             : dueInfo.state === 'soon'
@@ -1580,14 +1587,20 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                                                 </span>
                                             )}
                                             {openOrderComp && (
-                                                <span className="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-300 font-semibold text-xs">
+                                                <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-300 font-semibold text-xs">
                                                     Komplain: {openOrderComp.missing_item_desc || COMPLAINT_TYPE_LABELS[openOrderComp.type]}
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="text-xs sm:text-sm text-slate-600">
-                                            {formatPieces(o, 'Potong')}, <strong className="text-slate-900">{formatRp(o.total_amount)}</strong>, {' '}
-                                            <span className={o.payment_status === 'paid' ? 'text-emerald-600 font-semibold' : 'text-amber-700 font-semibold'}>
+                                        <div className="text-xs sm:text-sm text-slate-600 flex flex-wrap items-center gap-1.5">
+                                            <span>{formatPieces(o, 'Potong')}</span>
+                                            <span className="max-sm:hidden">· <strong className="text-slate-900">{formatRp(o.total_amount)}</strong></span>
+                                            <span>·</span>
+                                            <span className={`px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-semibold ${
+                                                o.payment_status === 'paid'
+                                                    ? 'bg-emerald-50 text-emerald-700'
+                                                    : 'bg-amber-50 text-amber-800'
+                                            }`}>
                                                 {o.payment_status === 'paid' ? 'Lunas' : o.payment_status === 'b2b_billed' ? 'Tagihan B2B' : 'Belum Bayar'}
                                             </span>
                                         </div>
@@ -1613,17 +1626,17 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                                         ))}
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-sm max-sm:w-full max-sm:pt-2 max-sm:border-t max-sm:border-slate-100">
                                         <button
                                             onClick={() => onOpenReceipt(o)}
-                                            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold flex items-center gap-1.5"
+                                            className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold flex items-center gap-1.5"
                                         >
                                             <Printer className="w-4 h-4" /> Nota
                                         </button>
                                         {o.payment_status !== 'paid' && o.process_status !== 'completed' && (
                                             <button
                                                 onClick={() => setEditTarget(o)}
-                                                className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold flex items-center gap-1.5"
+                                                className="px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 font-semibold flex items-center gap-1.5"
                                             >
                                                 <Edit3 className="w-4 h-4" /> Edit
                                             </button>
@@ -1634,9 +1647,9 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                                                 onClick={isDemo ? () => notify('Mode Demo: pesan WA tidak dikirim ke nomor asli.') : undefined}
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="cursor-pointer px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold flex items-center gap-1.5"
+                                                className="cursor-pointer px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold flex items-center gap-1.5"
                                             >
-                                                <MessageCircle className="w-4 h-4" /> Kabari Siap Ambil
+                                                <MessageCircle className="w-4 h-4" /> <span className="sm:hidden">WA</span><span className="hidden sm:inline">Kabari Siap Ambil</span>
                                             </a>
                                         )}
                                         <button
@@ -1644,14 +1657,14 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                                                 setComplaintOrder(o);
                                                 setComplaintForm({ type: 'missing_item', missing_item_desc: '', missing_qty: 1, description: '' });
                                             }}
-                                            className="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold flex items-center gap-1.5"
+                                            className="px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold flex items-center gap-1.5"
                                         >
-                                            <MessageSquareWarning className="w-4 h-4" /> Komplain / Hilang
+                                            <MessageSquareWarning className="w-4 h-4" /> <span className="sm:hidden">Komplain</span><span className="hidden sm:inline">Komplain / Hilang</span>
                                         </button>
                                         {o.payment_status === 'unpaid' && o.process_status !== 'ready' && (
                                             <button
                                                 onClick={() => handlePayPickup(o, false)}
-                                                className="px-4 py-2.5 rounded-xl bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 font-semibold"
+                                                className="max-sm:w-full px-4 py-2.5 rounded-xl bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 font-semibold text-center"
                                             >
                                                 Lunasi Dulu
                                             </button>
@@ -2082,9 +2095,25 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
 
             {bulkMode && (
                 <div className="bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <span className="text-xs sm:text-sm font-semibold text-blue-900">
-                        {selectedIds.length === 0 ? 'Ketuk kartu untuk memilih beberapa nota sekaligus' : `${selectedIds.length} nota dipilih`}
-                    </span>
+                    <div className="flex items-center gap-2.5">
+                        <span className="text-xs sm:text-sm font-semibold text-blue-900">
+                            {selectedIds.length === 0 ? 'Ketuk kartu untuk memilih nota' : `${selectedIds.length} nota dipilih`}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const activeCol = BOARD_COLUMNS.find((c) => c.id === mobileStage) || BOARD_COLUMNS[0];
+                                const stageIds = visibleOrders
+                                    .filter((o) => activeCol.statuses.includes(o.process_status))
+                                    .slice(0, columnLimits[activeCol.id] || 30)
+                                    .map((o) => o.id);
+                                setSelectedIds(stageIds);
+                            }}
+                            className="md:hidden px-2.5 py-1 rounded-lg bg-white border border-blue-300 text-blue-700 text-[11px] font-bold"
+                        >
+                            Pilih Semua
+                        </button>
+                    </div>
                     {selectedIds.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2">
                             {selectedNeedsRack && (
@@ -2115,31 +2144,33 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                 </div>
             )}
 
-            {/* TAB TAHAP KHUSUS HP: tidak menumpuk 4 kolom vertikal */}
-            <div className="md:hidden grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
-                {BOARD_COLUMNS.map((col) => {
-                    const count = visibleOrders.filter((o) => col.statuses.includes(o.process_status)).length;
-                    const active = mobileStage === col.id;
-                    return (
-                        <button
-                            key={col.id}
-                            type="button"
-                            onClick={() => setMobileStage(col.id)}
-                            className={`py-2 px-1 rounded-lg text-center transition flex flex-col items-center gap-0.5 ${
-                                active ? 'bg-white text-blue-700 shadow-xs font-bold' : 'text-slate-600 font-medium'
-                            }`}
-                        >
-                            <span className="text-[11px] leading-tight truncate max-w-full">{col.title}</span>
-                            <span
-                                className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums font-bold ${
-                                    active ? 'bg-blue-100 text-blue-700' : 'bg-slate-200/80 text-slate-600'
+            {/* TAB TAHAP KHUSUS HP (sticky di atas agar mudah pindah tahap kapan saja) */}
+            <div className="md:hidden sticky -top-3.5 z-20 -mx-3.5 px-3.5 py-2 bg-white/95 backdrop-blur-md border-b border-slate-200">
+                <div className="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                    {BOARD_COLUMNS.map((col) => {
+                        const count = visibleOrders.filter((o) => col.statuses.includes(o.process_status)).length;
+                        const active = mobileStage === col.id;
+                        return (
+                            <button
+                                key={col.id}
+                                type="button"
+                                onClick={() => setMobileStage(col.id)}
+                                className={`py-2 px-1 rounded-lg text-center transition flex flex-col items-center gap-0.5 ${
+                                    active ? 'bg-white text-blue-700 shadow-xs font-bold' : 'text-slate-600 font-medium'
                                 }`}
                             >
-                                {count}
-                            </span>
-                        </button>
-                    );
-                })}
+                                <span className="text-[11px] leading-tight truncate max-w-full">{col.title}</span>
+                                <span
+                                    className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums font-bold ${
+                                        active ? 'bg-blue-100 text-blue-700' : 'bg-slate-200/80 text-slate-600'
+                                    }`}
+                                >
+                                    {count}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pb-3">
@@ -2166,7 +2197,7 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                     : 'border-slate-200 bg-slate-50/80'
                             }`}
                         >
-                            <header className="mb-3.5 flex items-center justify-between gap-2 px-1">
+                            <header className="hidden md:flex mb-3.5 items-center justify-between gap-2 px-1">
                                 <div className="flex items-center gap-2.5 min-w-0">
                                     <span className={`size-3 shrink-0 rounded-full ${column.dot}`} aria-hidden="true" />
                                     <h3 className="truncate text-sm sm:text-base font-bold text-slate-900">{column.title}</h3>
@@ -2320,7 +2351,9 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                             onClick={() => handleAdvance(o)}
                                                             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-blue-800"
                                                         >
-                                                            {columnIndex === BOARD_COLUMNS.length - 1 ? 'Diserahkan' : 'Lanjut'}
+                                                            {columnIndex === BOARD_COLUMNS.length - 1
+                                                                ? 'Diserahkan'
+                                                                : `Ke ${BOARD_COLUMNS[columnIndex + 1].title}`}
                                                             <ArrowRight className="size-4" />
                                                         </button>
                                                     </div>
@@ -2574,11 +2607,11 @@ export function DeliveryWindow({ state, service, notify, reload }) {
                     return (
                         <div
                             key={d.id}
-                            className={`border rounded-xl p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3 transition ${
-                                isSelected ? 'bg-blue-50/40 border-blue-400 ring-1 ring-blue-300' : 'bg-slate-50/80 border-slate-200'
+                            className={`border rounded-xl p-3.5 sm:p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3 transition ${
+                                isSelected ? 'bg-blue-50/40 border-blue-400 ring-1 ring-blue-300' : 'bg-slate-50/80 max-sm:bg-white border-slate-200'
                             }`}
                         >
-                            <div className="space-y-1">
+                            <div className="space-y-1 min-w-0 max-sm:w-full">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className={`px-2.5 py-0.5 rounded-md font-semibold text-xs ${d.direction === 'pickup' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-blue-50 text-blue-700 border border-blue-200'}`}>
                                         {d.direction === 'pickup' ? 'Jemput' : 'Antar'}
@@ -2871,21 +2904,26 @@ export function CustomersWindow({ state, service, notify, reload }) {
                     </div>
                 ) : (
                     filteredCustomers.map((c) => (
-                        <div key={c.id} className="bg-slate-50/80 border border-slate-200 rounded-xl p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3">
-                            <div className="space-y-0.5">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-semibold text-slate-900 text-base">{c.name}</span>
-                                    {c.is_b2b && (
-                                        <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-xs font-semibold">
-                                            B2B
-                                        </span>
-                                    )}
+                        <div key={c.id} className="bg-slate-50/80 max-sm:bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3 max-sm:shadow-2xs">
+                            <div className="space-y-0.5 min-w-0 max-sm:w-full">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                        <span className="font-bold sm:font-semibold text-slate-900 text-base truncate">{c.name}</span>
+                                        {c.is_b2b && (
+                                            <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-xs font-semibold">
+                                                B2B
+                                            </span>
+                                        )}
+                                    </div>
+                                    <span className="sm:hidden shrink-0 font-bold text-emerald-700 text-xs tabular-nums bg-emerald-50 px-2 py-0.5 rounded-md">
+                                        {formatRp(c.deposit_balance_rp)}
+                                    </span>
                                 </div>
                                 <div className="text-xs sm:text-sm text-slate-500">{c.phone_wa}, {c.address || 'Alamat belum diisi'}</div>
                                 {c.permanent_notes && <div className="text-amber-800 text-xs sm:text-sm mt-1">Catatan: {c.permanent_notes}</div>}
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-                                <span className="font-semibold text-emerald-700 mr-1">Saldo: {formatRp(c.deposit_balance_rp)}</span>
+                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-sm max-sm:w-full max-sm:pt-2 max-sm:border-t max-sm:border-slate-100">
+                                <span className="hidden sm:inline font-semibold text-emerald-700 mr-1">Saldo: {formatRp(c.deposit_balance_rp)}</span>
                                 <button
                                     type="button"
                                     onClick={() => {

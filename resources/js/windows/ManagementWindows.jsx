@@ -9,6 +9,8 @@ import {
     Clock,
     ChevronLeft,
     ChevronRight,
+    ChevronDown,
+    Sparkles,
     Plus,
     Check,
     X,
@@ -617,22 +619,22 @@ export function AttendanceWindow({ state, service, notify, reload }) {
         <div className="space-y-5">
             {/* Sub-Tab Navigation */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-                <div className="inline-flex rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-sm sm:text-base">
+                <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-base gap-1">
                     <button
                         onClick={() => setTab('gps')}
-                        className={`px-4 py-2 rounded-lg font-medium transition ${
+                        className={`whitespace-nowrap shrink-0 px-3.5 sm:px-4 py-2 rounded-lg font-medium transition ${
                             tab === 'gps' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'
                         }`}
                     >
-                        Absensi Lokasi GPS (Radius {maxRadius}m)
+                        Absensi GPS ({maxRadius}m)
                     </button>
                     <button
                         onClick={() => setTab('calendar')}
-                        className={`px-4 py-2 rounded-lg font-medium transition ${
+                        className={`whitespace-nowrap shrink-0 px-3.5 sm:px-4 py-2 rounded-lg font-medium transition ${
                             tab === 'calendar' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'
                         }`}
                     >
-                        Kalender Kerja & Ajukan Cuti/Izin
+                        Kalender & Cuti/Izin
                     </button>
                 </div>
 
@@ -874,22 +876,22 @@ export function ShiftExpenseWindow({ state, service, notify, reload }) {
 
     return (
         <div className="space-y-5">
-            <div className="inline-flex rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-sm sm:text-base">
+            <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-base gap-1">
                 <button
                     onClick={() => setTab('expense')}
-                    className={`px-4 py-2 rounded-lg font-medium transition ${
+                    className={`whitespace-nowrap shrink-0 px-3.5 sm:px-4 py-2 rounded-lg font-medium transition ${
                         tab === 'expense' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'
                     }`}
                 >
-                    Biaya Operasional (Gas, Listrik, Sabun, Parfum, dll)
+                    Biaya Operasional
                 </button>
                 <button
                     onClick={() => setTab('shift')}
-                    className={`px-4 py-2 rounded-lg font-medium transition ${
+                    className={`whitespace-nowrap shrink-0 px-3.5 sm:px-4 py-2 rounded-lg font-medium transition ${
                         tab === 'shift' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'
                     }`}
                 >
-                    Tutup Laci Kasir (Ganti Shift)
+                    Tutup Laci Kasir (Shift)
                 </button>
             </div>
 
@@ -1437,8 +1439,8 @@ export function PayrollHrWindow({ state, service, notify, reload, initialTab }) 
         <div className="space-y-5">
             {/* Sub-Navigasi 5 Tab Talenta-Lite HR */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5 print:hidden">
-                <div className="flex flex-wrap rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm gap-1">
-                    <button onClick={() => setTab('overview')} className={`px-3.5 py-2 rounded-lg font-medium flex items-center gap-1.5 ${tab === 'overview' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
+                <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm gap-1">
+                    <button onClick={() => setTab('overview')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium flex items-center gap-1.5 ${tab === 'overview' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
                         Ringkasan & ACC
                         {pendingSchedules.length > 0 && (
                             <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-bold leading-none">
@@ -1446,17 +1448,17 @@ export function PayrollHrWindow({ state, service, notify, reload, initialTab }) 
                             </span>
                         )}
                     </button>
-                    <button onClick={() => setTab('staff')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'staff' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
-                        Direktori Karyawan ({activeStaff.length})
+                    <button onClick={() => setTab('staff')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'staff' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
+                        Karyawan ({activeStaff.length})
                     </button>
-                    <button onClick={() => setTab('calendar')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'calendar' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
-                        Kalender & Koreksi Absen
+                    <button onClick={() => setTab('calendar')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'calendar' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
+                        Kalender & Absen
                     </button>
-                    <button onClick={() => setTab('loans')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'loans' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
-                        Kasbon & Cicilan
+                    <button onClick={() => setTab('loans')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'loans' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
+                        Kasbon
                     </button>
-                    <button onClick={() => setTab('payroll')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'payroll' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
-                        Rekap & Slip Gaji
+                    <button onClick={() => setTab('payroll')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'payroll' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
+                        Slip Gaji
                     </button>
                 </div>
             </div>
@@ -2590,15 +2592,15 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
     return (
         <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-                <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm gap-1">
-                    <button onClick={() => setTab('branches')} className={`px-4 py-2 rounded-lg font-medium ${tab === 'branches' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
-                        Cabang & Titik GPS ({activeBranchesCount}/{maxBranches})
+                <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm gap-1">
+                    <button onClick={() => setTab('branches')} className={`whitespace-nowrap shrink-0 px-3.5 sm:px-4 py-2 rounded-lg font-medium ${tab === 'branches' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
+                        Cabang & GPS ({activeBranchesCount}/{maxBranches})
                     </button>
-                    <button onClick={() => setTab('packages')} className={`px-4 py-2 rounded-lg font-medium ${tab === 'packages' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
-                        Daftar Harga Paket
+                    <button onClick={() => setTab('packages')} className={`whitespace-nowrap shrink-0 px-3.5 sm:px-4 py-2 rounded-lg font-medium ${tab === 'packages' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
+                        Harga Paket
                     </button>
-                    <button onClick={() => setTab('profile')} className={`px-4 py-2 rounded-lg font-medium ${tab === 'profile' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
-                        Profil Toko & Parfum
+                    <button onClick={() => setTab('profile')} className={`whitespace-nowrap shrink-0 px-3.5 sm:px-4 py-2 rounded-lg font-medium ${tab === 'profile' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
+                        Profil & Parfum
                     </button>
                 </div>
                 <span className="text-xs sm:text-sm text-slate-500">Gratis 3 cabang pertama pada paket Rp 100.000/bulan</span>
@@ -3565,21 +3567,21 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
 
             {/* Sub-Navigasi 5 Tab */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 print:hidden">
-                <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm gap-1">
-                    <button type="button" onClick={() => setTab('overview')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'overview' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
-                        Ringkasan Laba & Kas
+                <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1.5 border border-slate-200 text-xs sm:text-sm gap-1">
+                    <button type="button" onClick={() => setTab('overview')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'overview' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
+                        Ringkasan Laba
                     </button>
-                    <button type="button" onClick={() => setTab('mutations')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'mutations' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
-                        Buku Mutasi Kas ({allMutations.length})
+                    <button type="button" onClick={() => setTab('mutations')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'mutations' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
+                        Mutasi Kas ({allMutations.length})
                     </button>
-                    <button type="button" onClick={() => setTab('transactions')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'transactions' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
-                        Riwayat Transaksi ({allTransactions.length})
+                    <button type="button" onClick={() => setTab('transactions')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'transactions' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
+                        Transaksi ({allTransactions.length})
                     </button>
-                    <button type="button" onClick={() => setTab('shifts')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'shifts' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
-                        Tutup Shift Kasir ({closedShifts.length})
+                    <button type="button" onClick={() => setTab('shifts')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'shifts' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
+                        Tutup Shift ({closedShifts.length})
                     </button>
-                    <button type="button" onClick={() => setTab('audit')} className={`px-3.5 py-2 rounded-lg font-medium ${tab === 'audit' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
-                        Log Keamanan ({auditLogs.length})
+                    <button type="button" onClick={() => setTab('audit')} className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg font-medium ${tab === 'audit' ? 'bg-white text-blue-700 shadow-2xs font-semibold' : 'text-slate-600'}`}>
+                        Log ({auditLogs.length})
                     </button>
                 </div>
                 {loadingLedger && <span className="text-xs text-blue-700 font-semibold">Memuat data periode...</span>}
@@ -4094,6 +4096,7 @@ export function ReportsAuditWindow({ state, service, notify, onOpenReceipt }) {
 export function BillingSubscriptionWindow({ state, service, notify, reload }) {
     const t = state.tenant || {};
     const branchCount = (state.branches || []).length;
+    const [billingCycle, setBillingCycle] = useState('yearly');
 
     const handleOrderPlan = async (code) => {
         try {
@@ -4119,84 +4122,213 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
         }
     };
 
+    const isJuraganActive = t.plan === 'juragan_500k' && !t.is_trial;
+    const isUmkmActive = t.plan !== 'juragan_500k' && !t.is_trial;
+    const umkmPlan = billingCycle === 'yearly'
+        ? {
+              code: 'yearly_1000k',
+              price: 1000000,
+              period: 'tahun',
+              subPrice: 'Setara Rp 83.333 / bulan · Hemat Rp 200.000',
+              badge: 'Hemat 2 Bulan',
+              features: [
+                  'Maksimal 3 cabang aktif',
+                  'Unlimited nota, kasir & papan proses',
+                  'Termasuk 100 token notifikasi WA',
+                  'Laporan laba rugi, kas laci & slip gaji',
+              ],
+          }
+        : {
+              code: 'umkm_100k',
+              price: 100000,
+              period: 'bulan',
+              subPrice: 'Tagihan fleksibel per bulan',
+              badge: null,
+              features: [
+                  'Maksimal 3 cabang aktif',
+                  'Unlimited nota, kasir & papan proses',
+                  'Absensi GPS, kasbon & slip gaji',
+                  'Laporan laba rugi & mutasi kas',
+              ],
+          };
+
+    const umkmBlocked = branchCount > 3;
+
     return (
-        <div className="space-y-5">
-            <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <div className="text-sm font-medium text-blue-700">
-                        {t.is_trial ? 'Trial Gratis Tersisa' : 'Masa Aktif Tersisa'}: {t.days_remaining ?? 30} Hari, Kuota Maksimal: {t.max_branches} Cabang
+        <div className="space-y-5 max-w-4xl mx-auto">
+            {/* Status Langganan Saat Ini ala App AI */}
+            <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-md">
+                <div className="space-y-1 min-w-0">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-blue-200 text-[11px] font-semibold">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>{t.is_trial ? 'Mode Trial Gratis' : 'Langganan Aktif'}</span>
                     </div>
-                    <div className="text-xl font-bold text-slate-900 mt-1">
-                        {t.plan === 'juragan_500k' ? 'Paket Juragan (lebih dari 3 cabang, Rp 500.000 per bulan)' : 'Paket UMKM (1 sampai 3 cabang, Rp 100.000 per bulan)'}
+                    <div className="text-lg sm:text-xl font-bold tracking-tight">
+                        {t.plan === 'juragan_500k' ? 'Paket Juragan Pro' : 'Paket UMKM'}
+                    </div>
+                    <div className="text-xs sm:text-sm text-slate-300">
+                        Sisa masa aktif <strong className="text-white">{t.days_remaining ?? 30} hari</strong> · Cabang terpakai{' '}
+                        <strong className="text-white">{branchCount}/{t.max_branches ?? 3}</strong>
                     </div>
                 </div>
             </div>
 
-            <div className="grid sm:grid-cols-3 gap-4">
-                {[
-                    { code: 'umkm_100k', title: 'UMKM Bulanan', price: 100000, period: 'bulan', desc: '1 sampai 3 cabang, bayar tiap bulan', umkm: true },
-                    { code: 'yearly_1000k', title: 'UMKM Tahunan', price: 1000000, period: 'tahun', desc: 'Setara Rp 83rb/bulan, termasuk 100 token WA', badge: 'Hemat 2 bulan', umkm: true },
-                    { code: 'juragan_500k', title: 'Juragan Bulanan', price: 500000, period: 'bulan', desc: '4 sampai 15 cabang, termasuk 100 token WA' },
-                ].map((item) => {
-                    const blocked = item.umkm && branchCount > 3;
-                    return (
-                        <div
-                            key={item.code}
-                            className={`relative rounded-xl p-5 flex flex-col justify-between space-y-4 border ${
-                                item.badge ? 'bg-blue-50/60 border-blue-400 ring-2 ring-blue-700/10' : 'bg-slate-50 border-slate-200'
-                            }`}
-                        >
-                            {item.badge && (
-                                <span className="absolute -top-2.5 right-4 px-2.5 py-0.5 rounded-full bg-blue-700 text-white text-xs font-semibold">{item.badge}</span>
-                            )}
-                            <div>
-                                <div className="text-base font-semibold text-slate-800">{item.title}</div>
-                                <div className="text-xl font-bold text-blue-700 mt-1">
-                                    {formatRp(item.price)} <span className="text-sm font-medium text-slate-500">/ {item.period}</span>
-                                </div>
-                                <div className="text-sm text-slate-500 mt-1">{blocked ? `Toko Anda punya ${branchCount} cabang, pilih Paket Juragan.` : item.desc}</div>
-                            </div>
-                            <button
-                                onClick={() => handleOrderPlan(item.code)}
-                                disabled={blocked}
-                                className="w-full py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-base"
-                            >
-                                Pilih & Bayar
-                            </button>
-                        </div>
-                    );
-                })}
+            {/* Toggle Bulanan / Tahunan ala Langganan AI */}
+            <div className="flex flex-col items-center gap-2 text-center">
+                <div className="inline-flex rounded-full bg-slate-100 p-1 border border-slate-200 text-xs sm:text-sm">
+                    <button
+                        type="button"
+                        onClick={() => setBillingCycle('monthly')}
+                        className={`px-4 py-1.5 rounded-full font-semibold transition ${
+                            billingCycle === 'monthly' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        }`}
+                    >
+                        Bulanan
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setBillingCycle('yearly')}
+                        className={`px-4 py-1.5 rounded-full font-semibold transition flex items-center gap-1.5 ${
+                            billingCycle === 'yearly' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
+                        }`}
+                    >
+                        <span>Tahunan</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            Hemat 2 Bln
+                        </span>
+                    </button>
+                </div>
             </div>
-            <div className="text-xs sm:text-sm text-slate-500">Bayar lewat QRIS, Virtual Account, atau e-wallet di halaman Duitku. Paket aktif otomatis begitu pembayaran diterima.</div>
+
+            {/* Kartu Paket AI-Style */}
+            <div className="grid sm:grid-cols-2 gap-4">
+                {/* Paket UMKM */}
+                <div
+                    className={`relative rounded-2xl p-5 flex flex-col justify-between gap-5 border transition ${
+                        umkmPlan.badge ? 'bg-white border-blue-500 ring-2 ring-blue-600/10 shadow-sm' : 'bg-white border-slate-200 shadow-2xs'
+                    }`}
+                >
+                    <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-lg font-bold text-slate-900">UMKM</span>
+                            {isUmkmActive ? (
+                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                                    Paket Saat Ini
+                                </span>
+                            ) : (
+                                umkmPlan.badge && (
+                                    <span className="px-2.5 py-0.5 rounded-full bg-blue-700 text-white text-xs font-bold">
+                                        {umkmPlan.badge}
+                                    </span>
+                                )
+                            )}
+                        </div>
+                        <div>
+                            <div className="flex items-baseline gap-1">
+                                <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">{formatRp(umkmPlan.price)}</span>
+                                <span className="text-sm font-medium text-slate-500">/ {umkmPlan.period}</span>
+                            </div>
+                            <div className="text-xs text-slate-500 mt-1">
+                                {umkmBlocked ? `Toko Anda punya ${branchCount} cabang, silakan pilih Juragan.` : umkmPlan.subPrice}
+                            </div>
+                        </div>
+                        <ul className="space-y-2 pt-2 border-t border-slate-100 text-xs sm:text-sm text-slate-700">
+                            {umkmPlan.features.map((feat) => (
+                                <li key={feat} className="flex items-start gap-2">
+                                    <Check className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+                                    <span>{feat}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => handleOrderPlan(umkmPlan.code)}
+                        disabled={umkmBlocked}
+                        className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base transition"
+                    >
+                        {isUmkmActive ? 'Perpanjang UMKM' : 'Upgrade ke UMKM'}
+                    </button>
+                </div>
+
+                {/* Paket Juragan */}
+                <div className="relative rounded-2xl p-5 flex flex-col justify-between gap-5 border border-slate-800 bg-slate-950 text-white shadow-md">
+                    <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-lg font-bold text-white flex items-center gap-1.5">
+                                Juragan <span className="px-2 py-0.5 rounded-md bg-indigo-500/30 text-indigo-200 text-[11px] font-bold">PRO</span>
+                            </span>
+                            {isJuraganActive && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                                    Paket Saat Ini
+                                </span>
+                            )}
+                        </div>
+                        <div>
+                            <div className="flex items-baseline gap-1">
+                                <span className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">{formatRp(500000)}</span>
+                                <span className="text-sm font-medium text-slate-400">/ bulan</span>
+                            </div>
+                            <div className="text-xs text-slate-400 mt-1">Untuk jaringan laundry 4 sampai 15 cabang</div>
+                        </div>
+                        <ul className="space-y-2 pt-2 border-t border-slate-800 text-xs sm:text-sm text-slate-200">
+                            {[
+                                '4 sampai 15 cabang aktif',
+                                'Semua fitur lengkap Paket UMKM',
+                                'Termasuk 100 token notifikasi WA/bulan',
+                                'Pantau omzet & audit semua cabang',
+                            ].map((feat) => (
+                                <li key={feat} className="flex items-start gap-2">
+                                    <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                                    <span>{feat}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => handleOrderPlan('juragan_500k')}
+                        className="w-full py-3 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-bold text-sm sm:text-base transition"
+                    >
+                        {isJuraganActive ? 'Perpanjang Juragan' : 'Upgrade ke Juragan'}
+                    </button>
+                </div>
+            </div>
+
+            <div className="text-xs text-slate-500 text-center">
+                Pembayaran instan via QRIS, Virtual Account, atau e-wallet. Paket langsung aktif otomatis.
+            </div>
 
             {(state.subscription_invoices || []).length > 0 && (
-                <div className="space-y-2.5">
-                    <div className="font-semibold text-slate-700 text-sm">Riwayat Tagihan Langganan</div>
+                <div className="space-y-2.5 pt-2">
+                    <div className="font-semibold text-slate-700 text-sm">Riwayat Tagihan</div>
                     {state.subscription_invoices.map((rawInv) => {
-                        // Link Duitku berlaku 60 menit sejak tagihan dibuat.
                         const linkExpired = rawInv.status === 'pending' && rawInv.payment_url && Date.now() - new Date(rawInv.created_at).getTime() > 60 * 60 * 1000;
                         const inv = linkExpired ? { ...rawInv, status: 'expired' } : rawInv;
                         return (
-                        <div key={inv.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between text-sm sm:text-base">
-                            <div>
-                                <span className="font-mono font-medium text-slate-800">{inv.invoice_number}</span>, {formatRp(inv.amount)}
+                            <div key={inv.id} className="bg-slate-50 max-sm:bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 text-sm">
+                                <div>
+                                    <div className="font-mono font-semibold text-slate-800">{inv.invoice_number}</div>
+                                    <div className="text-xs text-slate-500 font-semibold">{formatRp(inv.amount)}</div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className={`px-2.5 py-1 rounded-lg font-semibold text-xs ${inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : ['failed', 'expired'].includes(inv.status) ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>
+                                        {inv.status === 'paid' ? 'Lunas' : inv.status === 'failed' ? 'Gagal' : inv.status === 'expired' ? 'Kedaluwarsa' : 'Menunggu Bayar'}
+                                    </span>
+                                    {inv.status === 'pending' && inv.payment_url && (
+                                        <a href={inv.payment_url} className="px-3.5 py-1.5 rounded-lg bg-blue-700 text-white font-semibold text-xs sm:text-sm">
+                                            Bayar
+                                        </a>
+                                    )}
+                                    {inv.status === 'pending' && !inv.payment_url && (
+                                        <button onClick={() => handleSimulatePay(inv.id)} className="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs sm:text-sm">
+                                            Konfirmasi Lunas
+                                        </button>
+                                    )}
+                                </div>
                             </div>
-                            <div className="flex items-center gap-2.5">
-                                <span className={`px-2.5 py-1 rounded font-medium text-xs sm:text-sm ${inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : ['failed', 'expired'].includes(inv.status) ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>
-                                    {inv.status === 'paid' ? 'Lunas' : inv.status === 'failed' ? 'Gagal' : inv.status === 'expired' ? 'Kedaluwarsa' : 'Menunggu Pembayaran'}
-                                </span>
-                                {inv.status === 'pending' && inv.payment_url && (
-                                    <a href={inv.payment_url} className="px-3.5 py-1.5 rounded-lg bg-blue-700 text-white font-medium text-sm">
-                                        Bayar Sekarang
-                                    </a>
-                                )}
-                                {inv.status === 'pending' && !inv.payment_url && (
-                                    <button onClick={() => handleSimulatePay(inv.id)} className="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-medium text-sm">
-                                        Konfirmasi Lunas
-                                    </button>
-                                )}
-                            </div>
-                        </div>
                         );
                     })}
                 </div>
@@ -4207,24 +4339,40 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
 
 export function GuideWindow({ state, focusKey }) {
     const guides = state.guides || [];
+    const [openId, setOpenId] = useState(() => {
+        const focused = focusKey ? guides.find((g) => g.window_key === focusKey) : null;
+        return focused?.id ?? guides[0]?.id ?? null;
+    });
+
     return (
-        <div className="space-y-4">
-            <div className="grid sm:grid-cols-2 gap-4">
-                {guides.map((g) => (
-                    <div
-                        key={g.id}
-                        className={`rounded-xl p-5 border space-y-3 ${
-                            focusKey && g.window_key === focusKey ? 'bg-blue-50/50 border-blue-300' : 'bg-slate-50/70 border-slate-200'
-                        }`}
-                    >
-                        <div className="font-semibold text-slate-800 text-lg">{g.title}</div>
-                        <ol className="list-decimal list-inside space-y-2 text-slate-600 text-sm sm:text-base">
-                            {(g.steps_json || []).map((st, idx) => (
-                                <li key={idx} className="leading-relaxed">{st}</li>
-                            ))}
-                        </ol>
-                    </div>
-                ))}
+        <div className="space-y-3 sm:space-y-4">
+            <div className="grid sm:grid-cols-2 gap-3 sm:gap-4 items-start">
+                {guides.map((g) => {
+                    const isFocused = focusKey && g.window_key === focusKey;
+                    const isOpen = openId === g.id || isFocused;
+                    return (
+                        <div
+                            key={g.id}
+                            className={`rounded-xl border transition overflow-hidden ${
+                                isFocused ? 'bg-blue-50/50 border-blue-300' : 'bg-slate-50/70 max-sm:bg-white border-slate-200'
+                            }`}
+                        >
+                            <button
+                                type="button"
+                                onClick={() => setOpenId(openId === g.id ? null : g.id)}
+                                className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left"
+                            >
+                                <span className="font-bold sm:font-semibold text-slate-800 text-base sm:text-lg">{g.title}</span>
+                                <ChevronDown className={`w-5 h-5 text-slate-400 shrink-0 transition sm:hidden ${isOpen ? 'rotate-180' : ''}`} />
+                            </button>
+                            <ol className={`${isOpen ? 'block' : 'hidden sm:block'} px-4 sm:px-5 pb-4 sm:pb-5 list-decimal list-inside space-y-2 text-slate-600 text-sm sm:text-base border-t border-slate-100 sm:border-t-0 pt-3 sm:pt-0`}>
+                                {(g.steps_json || []).map((st, idx) => (
+                                    <li key={idx} className="leading-relaxed">{st}</li>
+                                ))}
+                            </ol>
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );

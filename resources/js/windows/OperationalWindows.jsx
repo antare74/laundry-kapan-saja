@@ -275,13 +275,13 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
     };
 
     return (
-        <form onSubmit={handleSubmit} className="grid md:grid-cols-12 gap-6 lg:gap-8 text-sm sm:text-base max-md:pb-20">
+        <form onSubmit={handleSubmit} className="grid md:grid-cols-12 gap-6 lg:gap-8 text-sm sm:text-base">
             {/* Kiri: Pelanggan & Jenis Layanan */}
             <div className="md:col-span-7 space-y-6">
                 <div className="space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                         <label className="font-semibold text-slate-800 text-base lg:text-lg">1. Data Pelanggan</label>
-                        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs sm:text-sm">
+                        <div className="flex max-w-full overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs sm:text-sm">
                             <button
                                 type="button"
                                 onClick={() => setCustMode('existing')}
@@ -478,7 +478,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                                 </button>
                             )}
                         </div>
-                        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs sm:text-sm">
+                        <div className="flex max-w-full overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs sm:text-sm">
                             {[
                                 { k: 'all', l: 'Semua' },
                                 { k: 'kiloan', l: 'Kiloan (Kg)' },
@@ -861,10 +861,10 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
             </div>
 
             {/* STICKY CHECKOUT BAR HP: total & tombol buat nota selalu terjangkau tanpa scroll ke bawah */}
-            <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
+            <div className="md:hidden sticky -bottom-3.5 sm:-bottom-6 -mx-3.5 sm:-mx-6 -mb-3.5 sm:-mb-6 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
                 <div className="min-w-0">
                     <div className="text-[11px] font-medium text-slate-500 leading-tight">
-                        {rows.length} Layanan · {paymentStatus === 'paid' ? 'Lunas' : 'Bayar Nanti'}
+                        {cart.length} Layanan · {paymentStatus === 'paid' ? 'Lunas' : 'Bayar Nanti'}
                     </div>
                     <div className="text-lg font-extrabold text-blue-700 tabular-nums leading-tight truncate">
                         {formatRp(grandTotal)}

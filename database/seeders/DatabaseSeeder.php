@@ -30,6 +30,9 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Data demo jangan sampai memicu WA sungguhan ke nomor dummy.
+        config(['services.fonnte.token' => null]);
+
         // 1. Akun Superuser (Platform Owner kapansaja.com)
         $superuser = User::create([
             'tenant_id' => null,

@@ -11,6 +11,7 @@ use App\Models\Delivery;
 use App\Models\DepositTransaction;
 use App\Models\Expense;
 use App\Models\Order;
+use App\Models\OrderComplaint;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -589,5 +590,43 @@ class OperationalGuardrailsTest extends TestCase
 
         $paid = $this->createOrder('paid');
         $this->actingAs($this->cashier)->postJson("/api/workspace/orders/{$paid->id}/update", $payload)->assertStatus(422);
+    }
+
+    public function test_superuser_bootstrap_tenant_stats_match_each_tenant_data(): void
+    {
+        $superuser = User::where('role', 'superuser')->firstOrFail();
+        $tenants = collect($this->actingAs($superuser)->getJson('/api/workspace/bootstrap')->assertOk()->json('superuser_data.tenants'));
+
+        $this->assertGreaterThanOrEqual(2, $tenants->count());
+        foreach ($tenants as $row) {
+            $orders = Order::withoutGlobalScopes()->where('tenant_id', $row['id']);
+            $this->assertSame((clone $orders)->where('process_status', '!=', 'voided')->count(), $row['orders_count']);
+            $this->assertSame((int) (clone $orders)->where('payment_status', 'paid')->where('process_status', '!=', 'voided')->sum('total_amount'), $row['paid_revenue']);
+            $this->assertSame((clone $orders)->whereNotIn('process_status', ['ready', 'completed', 'voided'])->whereNotNull('due_at')->where('due_at', '<', now())->count(), $row['overdue_orders_count']);
+            $this->assertSame(OrderComplaint::withoutGlobalScopes()->where('tenant_id', $row['id'])->whereIn('status', ['open', 'investigating'])->count(), $row['open_complaints_count']);
+        }
+        $this->assertGreaterThan(0, $tenants->sum('orders_count'));
+    }
+
+    public function test_ledger_totals_are_not_truncated_on_busy_months(): void
+    {
+        $template = $this->createOrder('paid');
+        for ($i = 0; $i < 520; $i++) {
+            $template->replicate()->fill([
+                'invoice_code' => "BULK-{$i}",
+                'public_tracking_token' => "bulk-token-{$i}",
+            ])->saveQuietly();
+        }
+
+        $expected = (int) Order::withoutGlobalScopes()
+            ->where('tenant_id', $this->owner->tenant_id)
+            ->where('payment_status', 'paid')
+            ->where('process_status', '!=', 'voided')
+            ->whereBetween('paid_at', [now()->startOfMonth(), now()->endOfDay()])
+            ->sum('total_amount');
+
+        $summary = $this->actingAs($this->owner)->getJson('/api/workspace/reports/ledger')->assertOk()->json('summary');
+
+        $this->assertSame($expected, $summary['paid_revenue']);
     }
 }

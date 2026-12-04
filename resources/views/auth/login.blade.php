@@ -32,6 +32,11 @@
                 {{ $errors->first() }}
             </div>
         @endif
+        @if (session('status'))
+            <div class="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium">
+                {{ session('status') }}
+            </div>
+        @endif
 
         {{-- Tombol disembunyikan bila OAuth Google belum dikonfigurasi agar tidak berujung error 400 di Google. --}}
         @if (config('services.google.client_id'))
@@ -54,7 +59,10 @@
                 <input type="email" name="email" value="{{ old('email', 'owner@berkahlaundry.id') }}" required class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
             </div>
             <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-sm font-semibold text-slate-700">Kata Sandi</label>
+                    <a href="{{ route('password.request') }}" class="text-xs text-blue-700 font-semibold hover:underline">Lupa kata sandi?</a>
+                </div>
                 <input type="password" name="password" value="password" required class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
             </div>
             <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-base transition">

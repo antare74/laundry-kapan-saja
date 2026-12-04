@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Throwable;
@@ -54,6 +55,52 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect('/app');
+    }
+
+    public function showForgotPassword()
+    {
+        return view('auth.forgot-password');
+    }
+
+    public function sendResetLink(Request $request)
+    {
+        $request->validate(['email' => ['required', 'email']]);
+
+        $status = Password::sendResetLink($request->only('email'));
+
+        if ($status === Password::RESET_THROTTLED) {
+            return back()->withErrors(['email' => 'Tunggu sebentar sebelum meminta link reset lagi.'])->onlyInput('email');
+        }
+
+        // Pesan sama untuk email terdaftar maupun tidak, agar daftar akun tidak bisa ditebak.
+        return back()->with('status', 'Jika email terdaftar, link reset kata sandi sudah kami kirim. Cek kotak masuk atau folder spam.');
+    }
+
+    public function showResetPassword(Request $request, string $token)
+    {
+        return view('auth.reset-password', ['token' => $token, 'email' => (string) $request->query('email', '')]);
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $status = Password::reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function (User $user, string $password) {
+                $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            }
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            return back()->withErrors(['email' => 'Link reset tidak valid atau sudah kedaluwarsa. Minta link baru.'])->onlyInput('email');
+        }
+
+        return redirect('/login')->with('status', 'Kata sandi berhasil diganti. Silakan masuk dengan kata sandi baru.');
     }
 
     public function showRegister()

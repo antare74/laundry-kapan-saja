@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\SendOrderWhatsappNotification;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,30 @@ class Order extends Model
     use BelongsToTenant;
 
     protected $guarded = ['id'];
+
+    protected static function booted(): void
+    {
+        static::created(fn (Order $order) => $order->notifyCustomerViaWhatsapp('created'));
+
+        static::updated(function (Order $order) {
+            if ($order->wasChanged('process_status') && $order->process_status === 'ready') {
+                $order->notifyCustomerViaWhatsapp('ready');
+            }
+            if ($order->wasChanged('payment_status') && $order->payment_status === 'paid') {
+                $order->notifyCustomerViaWhatsapp('paid');
+            }
+        });
+    }
+
+    /**
+     * @param  'created'|'ready'|'paid'  $event
+     */
+    public function notifyCustomerViaWhatsapp(string $event): void
+    {
+        if (config('services.fonnte.token')) {
+            SendOrderWhatsappNotification::dispatch($this->id, $event);
+        }
+    }
 
     protected function casts(): array
     {

@@ -10,8 +10,12 @@ import {
     Printer,
     ShieldAlert,
     ArrowRight,
+    ArrowLeft,
     Truck,
     Check,
+    CheckSquare,
+    Square,
+    QrCode,
     ChevronDown,
     Clock,
     MessageSquareWarning,
@@ -271,7 +275,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
     };
 
     return (
-        <form onSubmit={handleSubmit} className="grid md:grid-cols-12 gap-6 lg:gap-8 text-sm sm:text-base">
+        <form onSubmit={handleSubmit} className="grid md:grid-cols-12 gap-6 lg:gap-8 text-sm sm:text-base max-md:pb-20">
             {/* Kiri: Pelanggan & Jenis Layanan */}
             <div className="md:col-span-7 space-y-6">
                 <div className="space-y-3">
@@ -855,6 +859,25 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                     </button>
                 </div>
             </div>
+
+            {/* STICKY CHECKOUT BAR HP: total & tombol buat nota selalu terjangkau tanpa scroll ke bawah */}
+            <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
+                <div className="min-w-0">
+                    <div className="text-[11px] font-medium text-slate-500 leading-tight">
+                        {rows.length} Layanan · {paymentStatus === 'paid' ? 'Lunas' : 'Bayar Nanti'}
+                    </div>
+                    <div className="text-lg font-extrabold text-blue-700 tabular-nums leading-tight truncate">
+                        {formatRp(grandTotal)}
+                    </div>
+                </div>
+                <button
+                    type="submit"
+                    disabled={submitting}
+                    className="shrink-0 px-5 py-3 rounded-xl bg-blue-700 active:bg-blue-800 text-white font-bold text-sm shadow-md transition disabled:opacity-60"
+                >
+                    {submitting ? 'Menyimpan...' : 'Buat Nota'}
+                </button>
+            </div>
         </form>
     );
 }
@@ -1074,6 +1097,10 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
     const [ownerPin, setOwnerPin] = useState('');
     const [voidReason, setVoidReason] = useState('');
     const [payMethod, setPayMethod] = useState('cash');
+    const [displayLimit, setDisplayLimit] = useState(30);
+    const [scannerOpen, setScannerOpen] = useState(false);
+    const [scannerError, setScannerError] = useState('');
+    const videoRef = React.useRef(null);
 
     const [complaintOrder, setComplaintOrder] = useState(null);
     const [complaintForm, setComplaintForm] = useState({
@@ -1098,6 +1125,70 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
         }
     }, [initialTab]);
 
+    React.useEffect(() => {
+        setDisplayLimit(30);
+    }, [query, statusFilter]);
+
+    React.useEffect(() => {
+        if (!scannerOpen) return undefined;
+        let stream = null;
+        let rafId = null;
+        let cancelled = false;
+
+        const startScanner = async () => {
+            setScannerError('');
+            if (!('BarcodeDetector' in window)) {
+                setScannerError('Browser perangkat ini belum mendukung scan QR langsung. Gunakan ketik/tempel kode nota.');
+                return;
+            }
+            if (!navigator.mediaDevices?.getUserMedia) {
+                setScannerError('Kamera tidak tersedia atau butuh koneksi HTTPS.');
+                return;
+            }
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                if (cancelled) {
+                    stream.getTracks().forEach((t) => t.stop());
+                    return;
+                }
+                if (videoRef.current) {
+                    videoRef.current.srcObject = stream;
+                    await videoRef.current.play();
+                }
+                const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39'] });
+                const tick = async () => {
+                    if (cancelled) return;
+                    if (videoRef.current && videoRef.current.readyState >= 2) {
+                        try {
+                            const codes = await detector.detect(videoRef.current);
+                            if (codes.length > 0 && codes[0].rawValue) {
+                                const raw = codes[0].rawValue.trim();
+                                const tokenMatch = raw.match(/\/nota\/([^/?#]+)/i);
+                                setQuery(tokenMatch ? tokenMatch[1] : raw);
+                                setScannerOpen(false);
+                                return;
+                            }
+                        } catch {
+                            // Abaikan frame yang gagal terbaca
+                        }
+                    }
+                    rafId = requestAnimationFrame(tick);
+                };
+                rafId = requestAnimationFrame(tick);
+            } catch {
+                setScannerError('Izin kamera ditolak atau kamera tidak dapat diakses.');
+            }
+        };
+
+        startScanner();
+
+        return () => {
+            cancelled = true;
+            if (rafId) cancelAnimationFrame(rafId);
+            if (stream) stream.getTracks().forEach((t) => t.stop());
+        };
+    }, [scannerOpen]);
+
     const activeOrders = (state.orders || []).filter((o) => o.process_status !== 'voided');
     const readyCount = activeOrders.filter((o) => o.process_status === 'ready').length;
     const unpaidCount = activeOrders.filter((o) => o.payment_status === 'unpaid').length;
@@ -1108,14 +1199,16 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
         if (statusFilter === 'ready' && o.process_status !== 'ready') return false;
         if (statusFilter === 'unpaid' && o.payment_status !== 'unpaid') return false;
         if (!query.trim()) return true;
-        const q = query.toLowerCase();
+        const q = query.trim().toLowerCase();
         return (
             o.invoice_code?.toLowerCase().includes(q) ||
+            o.public_token?.toLowerCase().includes(q) ||
             o.customer?.name?.toLowerCase().includes(q) ||
             o.customer?.phone_wa?.toLowerCase().includes(q) ||
             o.rack_location?.toLowerCase().includes(q)
         );
     });
+    const visibleOrders = orders.slice(0, displayLimit);
 
     const handlePayPickup = async (order, markPickedUp) => {
         const methodLabel = { cash: 'Tunai', qris_toko: 'QRIS Toko', transfer: 'Transfer Bank', deposit_rp: 'Potong Saldo Deposit' }[payMethod] || payMethod;
@@ -1233,53 +1326,71 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
 
             {viewTab === 'orders' ? (
                 <>
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3">
                         <button
                             type="button"
                             onClick={() => setStatusFilter('all')}
-                            className={`p-4 rounded-xl border text-left transition ${
+                            className={`p-2.5 sm:p-4 rounded-xl border text-left transition min-w-0 ${
                                 statusFilter === 'all' ? 'bg-blue-50 border-blue-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
                             }`}
                         >
-                            <div className="text-xs text-slate-500 font-medium">Total Nota Aktif</div>
-                            <div className="text-xl lg:text-2xl font-bold text-slate-900 mt-1 tabular-nums">{activeOrders.length} Nota</div>
+                            <div className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">Nota Aktif</div>
+                            <div className="text-base sm:text-xl lg:text-2xl font-bold text-slate-900 mt-0.5 sm:mt-1 tabular-nums">{activeOrders.length}</div>
                         </button>
                         <button
                             type="button"
                             onClick={() => setStatusFilter('ready')}
-                            className={`p-4 rounded-xl border text-left transition ${
+                            className={`p-2.5 sm:p-4 rounded-xl border text-left transition min-w-0 ${
                                 statusFilter === 'ready' ? 'bg-blue-50 border-blue-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
                             }`}
                         >
-                            <div className="text-xs text-slate-500 font-medium">Siap Diambil di Rak</div>
-                            <div className="text-xl lg:text-2xl font-bold text-blue-700 mt-1 tabular-nums">{readyCount} Nota</div>
+                            <div className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">Siap Diambil</div>
+                            <div className="text-base sm:text-xl lg:text-2xl font-bold text-blue-700 mt-0.5 sm:mt-1 tabular-nums">{readyCount}</div>
                         </button>
                         <button
                             type="button"
                             onClick={() => setStatusFilter('unpaid')}
-                            className={`p-4 rounded-xl border text-left transition ${
+                            className={`p-2.5 sm:p-4 rounded-xl border text-left transition min-w-0 ${
                                 statusFilter === 'unpaid' ? 'bg-amber-50 border-amber-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
                             }`}
                         >
-                            <div className="text-xs text-slate-500 font-medium">Menunggu Pembayaran</div>
-                            <div className="text-xl lg:text-2xl font-bold text-amber-700 mt-1 tabular-nums">{unpaidCount} Nota</div>
+                            <div className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">Belum Lunas</div>
+                            <div className="text-base sm:text-xl lg:text-2xl font-bold text-amber-700 mt-0.5 sm:mt-1 tabular-nums">{unpaidCount}</div>
                         </button>
                     </div>
 
-                    <div className="flex flex-wrap gap-3 items-center justify-between">
-                        <div className="relative flex-1 min-w-[240px]">
+                    <div className="flex flex-wrap gap-2.5 sm:gap-3 items-center justify-between">
+                        <div className="relative flex-1 min-w-[200px]">
                             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                             <input
-                                placeholder="Cari nama pelanggan, nomor nota, atau rak..."
+                                placeholder="Cari nama, nota, atau rak..."
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
-                                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 outline-none focus:border-blue-600 text-sm sm:text-base"
+                                className="w-full pl-10 pr-9 py-2.5 sm:py-3 rounded-xl border border-slate-300 outline-none focus:border-blue-600 text-sm sm:text-base"
                             />
+                            {query && (
+                                <button
+                                    type="button"
+                                    onClick={() => setQuery('')}
+                                    aria-label="Hapus pencarian"
+                                    className="absolute right-2.5 top-2.5 p-1 rounded-full text-slate-400 hover:text-slate-700"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            )}
                         </div>
+                        <button
+                            type="button"
+                            onClick={() => setScannerOpen(true)}
+                            className="px-3.5 py-2.5 sm:py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-sm flex items-center gap-1.5 shrink-0"
+                        >
+                            <QrCode className="w-4 h-4 text-blue-700" />
+                            <span>Scan QR</span>
+                        </button>
                         <select
                             value={payMethod}
                             onChange={(e) => setPayMethod(e.target.value)}
-                            className="px-4 py-3 rounded-xl border border-slate-300 bg-white font-semibold text-sm sm:text-base"
+                            className="max-sm:w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-300 bg-white font-semibold text-sm sm:text-base"
                         >
                             <option value="cash">Bayar: Tunai</option>
                             <option value="qris_toko">Bayar: QRIS Toko</option>
@@ -1287,6 +1398,34 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                             <option value="deposit_rp">Bayar: Saldo Member</option>
                         </select>
                     </div>
+
+                    {scannerOpen && (
+                        <div className="fixed inset-0 z-[90] bg-slate-950/80 flex items-center justify-center p-4">
+                            <div className="bg-white rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
+                                <div className="flex items-center justify-between">
+                                    <div className="font-bold text-slate-900 flex items-center gap-2">
+                                        <QrCode className="w-5 h-5 text-blue-700" /> Scan QR Nota
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setScannerOpen(false)}
+                                        className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                                {scannerError ? (
+                                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">{scannerError}</div>
+                                ) : (
+                                    <div className="relative rounded-xl overflow-hidden bg-slate-900 aspect-square">
+                                        <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
+                                        <div className="absolute inset-8 border-2 border-white/70 rounded-xl pointer-events-none" />
+                                    </div>
+                                )}
+                                <p className="text-xs text-slate-500 text-center">Arahkan kamera ke QR code pada struk pelanggan.</p>
+                            </div>
+                        </div>
+                    )}
 
                     {voidTarget && (
                         <form onSubmit={handleVoid} className="bg-red-50/70 border border-red-200 rounded-xl p-4 space-y-3">
@@ -1388,7 +1527,7 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                     )}
 
                     <div className="space-y-3">
-                        {orders.map((o) => {
+                        {visibleOrders.map((o) => {
                             const dueInfo = getDueInfo(o);
                             const openOrderComp = (o.complaints || []).find((c) => ['open', 'investigating'].includes(c.status));
                             return (
@@ -1514,6 +1653,15 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                                 </div>
                             );
                         })}
+                        {orders.length > displayLimit && (
+                            <button
+                                type="button"
+                                onClick={() => setDisplayLimit((n) => n + 30)}
+                                className="w-full py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-sm text-blue-700 transition"
+                            >
+                                Tampilkan 30 Nota Lagi ({orders.length - displayLimit} tersisa)
+                            </button>
+                        )}
                     </div>
                 </>
             ) : (
@@ -1708,6 +1856,13 @@ function getColumnIndex(status) {
 
 export function ProcessBoardWindow({ state, service, notify, reload, initialTab }) {
     const [onlyOverdue, setOnlyOverdue] = useState(initialTab === 'overdue');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [mobileStage, setMobileStage] = useState('wash');
+    const [bulkMode, setBulkMode] = useState(false);
+    const [selectedIds, setSelectedIds] = useState([]);
+    const [bulkRack, setBulkRack] = useState('Rak A-01');
+    const [bulkSubmitting, setBulkSubmitting] = useState(false);
+    const [columnLimits, setColumnLimits] = useState({});
     const [rackInputs, setRackInputs] = useState({});
     const [draggingId, setDraggingId] = useState(null);
     const [dragOverColumn, setDragOverColumn] = useState(null);
@@ -1744,7 +1899,17 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
 
     const activeOrders = (state.orders || []).filter((o) => getColumnIndex(o.process_status) >= 0);
     const overdueCount = activeOrders.filter((o) => getDueInfo(o)?.state === 'overdue').length;
-    const visibleOrders = onlyOverdue ? activeOrders.filter((o) => getDueInfo(o)?.state === 'overdue') : activeOrders;
+    const q = searchQuery.trim().toLowerCase();
+    const visibleOrders = activeOrders.filter((o) => {
+        if (onlyOverdue && getDueInfo(o)?.state !== 'overdue') return false;
+        if (!q) return true;
+        return (
+            o.invoice_code?.toLowerCase().includes(q) ||
+            o.customer?.name?.toLowerCase().includes(q) ||
+            o.customer?.phone_wa?.toLowerCase().includes(q) ||
+            o.rack_location?.toLowerCase().includes(q)
+        );
+    });
 
     const handleAdvance = (order) => {
         const index = getColumnIndex(order.process_status);
@@ -1753,6 +1918,51 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
         const nextStatus = column.nextStatus;
         const rack = column.needRack ? rackInputs[order.id] || 'Rak A-01' : order.rack_location || '';
         updateStage(order, nextStatus, rack);
+    };
+
+    const handleStepBack = (order) => {
+        const index = getColumnIndex(order.process_status);
+        if (index <= 0) return;
+        const prevCol = BOARD_COLUMNS[index - 1];
+        if (!window.confirm(`Kembalikan ${order.invoice_code} ke tahap ${prevCol.title}?`)) return;
+        updateStage(order, prevCol.backStatus, order.rack_location || '');
+    };
+
+    const toggleSelectOrder = (id) => {
+        setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+    };
+
+    const handleBulkAdvance = async () => {
+        if (selectedIds.length === 0 || bulkSubmitting) return;
+        setBulkSubmitting(true);
+        let ok = 0;
+        let fail = 0;
+        for (const id of selectedIds) {
+            const order = activeOrders.find((o) => Number(o.id) === Number(id));
+            if (!order) continue;
+            const index = getColumnIndex(order.process_status);
+            if (index < 0) continue;
+            const column = BOARD_COLUMNS[index];
+            const rack = column.needRack ? rackInputs[order.id] || bulkRack : order.rack_location || '';
+            try {
+                await service.advanceOrderStage(order.id, {
+                    next_status: column.nextStatus,
+                    rack_location: rack,
+                });
+                ok += 1;
+            } catch {
+                fail += 1;
+            }
+        }
+        setBulkSubmitting(false);
+        setSelectedIds([]);
+        setBulkMode(false);
+        await reload();
+        if (fail > 0) {
+            notify(`${ok} nota dipindahkan, ${fail} gagal (pastikan sudah lunas untuk serah terima).`, 'error');
+        } else {
+            notify(`${ok} nota berhasil dipindahkan ke tahap berikutnya.`);
+        }
     };
 
     const handleDrop = (event, column, columnIndex) => {
@@ -1775,25 +1985,51 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
         updateStage(order, column.backStatus, rack);
     };
 
+    const selectedNeedsRack = selectedIds.some((id) => {
+        const ord = activeOrders.find((o) => Number(o.id) === Number(id));
+        return ord && getColumnIndex(ord.process_status) === 2;
+    });
+
     return (
-        <div className="space-y-5 text-sm sm:text-base">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
+        <div className="space-y-4 sm:space-y-5 text-sm sm:text-base">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="relative flex-1 min-w-[200px]">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                        type="text"
+                        placeholder="Cari nota, nama pelanggan, atau rak..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:border-blue-600 text-sm"
+                    />
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            aria-label="Hapus pencarian"
+                            className="absolute right-2.5 top-2 p-1 rounded-full text-slate-400 hover:text-slate-700"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         onClick={() => setOnlyOverdue(false)}
-                        className={`rounded-xl px-4 py-2 text-xs font-semibold border transition ${
+                        className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
                             !onlyOverdue
                                 ? 'bg-blue-700 text-white border-blue-700'
                                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                         }`}
                     >
-                        Semua Cucian
+                        Semua ({activeOrders.length})
                     </button>
                     <button
                         type="button"
                         onClick={() => setOnlyOverdue(true)}
-                        className={`rounded-xl px-4 py-2 text-xs font-semibold border transition ${
+                        className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
                             onlyOverdue
                                 ? 'bg-red-600 text-white border-red-600'
                                 : 'bg-white text-red-700 border-red-200 hover:bg-red-50'
@@ -1801,14 +2037,93 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                     >
                         Terlambat ({overdueCount})
                     </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setBulkMode((v) => !v);
+                            setSelectedIds([]);
+                        }}
+                        className={`rounded-xl px-3.5 py-2 text-xs font-semibold border flex items-center gap-1.5 transition ${
+                            bulkMode
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                    >
+                        <CheckSquare className="w-3.5 h-3.5" />
+                        {bulkMode ? 'Batal Pilih' : 'Pilih Banyak'}
+                    </button>
                 </div>
-                <p className="text-xs text-slate-500">Geser kartu antar kolom, atau gunakan tombol Lanjut di kartu.</p>
+            </div>
+
+            {bulkMode && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <span className="text-xs sm:text-sm font-semibold text-blue-900">
+                        {selectedIds.length === 0 ? 'Ketuk kartu untuk memilih beberapa nota sekaligus' : `${selectedIds.length} nota dipilih`}
+                    </span>
+                    {selectedIds.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {selectedNeedsRack && (
+                                <select
+                                    value={bulkRack}
+                                    onChange={(e) => setBulkRack(e.target.value)}
+                                    className="rounded-lg border border-blue-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                                >
+                                    <option>Rak A-01</option>
+                                    <option>Rak A-02</option>
+                                    <option>Rak A-03</option>
+                                    <option>Rak B-01</option>
+                                    <option>Rak B-02</option>
+                                    <option>Rak Sepatu</option>
+                                </select>
+                            )}
+                            <button
+                                type="button"
+                                disabled={bulkSubmitting}
+                                onClick={handleBulkAdvance}
+                                className="px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
+                            >
+                                {bulkSubmitting ? 'Memproses...' : 'Lanjutkan Semua'}
+                                <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* TAB TAHAP KHUSUS HP: tidak menumpuk 4 kolom vertikal */}
+            <div className="md:hidden grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                {BOARD_COLUMNS.map((col) => {
+                    const count = visibleOrders.filter((o) => col.statuses.includes(o.process_status)).length;
+                    const active = mobileStage === col.id;
+                    return (
+                        <button
+                            key={col.id}
+                            type="button"
+                            onClick={() => setMobileStage(col.id)}
+                            className={`py-2 px-1 rounded-lg text-center transition flex flex-col items-center gap-0.5 ${
+                                active ? 'bg-white text-blue-700 shadow-xs font-bold' : 'text-slate-600 font-medium'
+                            }`}
+                        >
+                            <span className="text-[11px] leading-tight truncate max-w-full">{col.title}</span>
+                            <span
+                                className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums font-bold ${
+                                    active ? 'bg-blue-100 text-blue-700' : 'bg-slate-200/80 text-slate-600'
+                                }`}
+                            >
+                                {count}
+                            </span>
+                        </button>
+                    );
+                })}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pb-3">
                 {BOARD_COLUMNS.map((column, columnIndex) => {
                     const columnOrders = sortedOrders(visibleOrders.filter((o) => column.statuses.includes(o.process_status)));
+                    const colLimit = columnLimits[column.id] || 30;
+                    const shownOrders = columnOrders.slice(0, colLimit);
                     const isDropTarget = dragOverColumn === column.id;
+                    const isMobileActive = mobileStage === column.id;
 
                     return (
                         <section
@@ -1820,7 +2135,7 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                             }}
                             onDragLeave={() => setDragOverColumn((current) => (current === column.id ? null : current))}
                             onDrop={(event) => handleDrop(event, column, columnIndex)}
-                            className={`flex w-full min-w-0 flex-col rounded-2xl border p-3.5 transition ${
+                            className={`${isMobileActive ? 'flex' : 'hidden md:flex'} w-full min-w-0 flex-col rounded-2xl border p-3.5 transition ${
                                 isDropTarget
                                     ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/30'
                                     : 'border-slate-200 bg-slate-50/80'
@@ -1843,10 +2158,11 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                     </div>
                                 )}
 
-                                {columnOrders.map((o) => {
+                                {shownOrders.map((o) => {
                                     const dueInfo = getDueInfo(o);
                                     const isOverdue = dueInfo?.state === 'overdue';
                                     const isSoon = dueInfo?.state === 'soon';
+                                    const isSelected = selectedIds.includes(o.id);
                                     const itemNotes = (o.items || [])
                                         .filter((it) => it.item_notes)
                                         .map((it) => `${it.package_name}: ${it.item_notes}`);
@@ -1859,8 +2175,10 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                     return (
                                         <article
                                             key={o.id}
-                                            draggable
+                                            draggable={!bulkMode}
+                                            onClick={bulkMode ? () => toggleSelectOrder(o.id) : undefined}
                                             onDragStart={(event) => {
+                                                if (bulkMode) return;
                                                 event.dataTransfer.effectAllowed = 'move';
                                                 event.dataTransfer.setData('text/plain', String(o.id));
                                                 setDraggingId(o.id);
@@ -1869,13 +2187,29 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                 setDraggingId(null);
                                                 setDragOverColumn(null);
                                             }}
-                                            className={`min-w-0 overflow-hidden rounded-xl border bg-white p-4 shadow-2xs cursor-grab active:cursor-grabbing transition ${
-                                                draggingId === o.id ? 'opacity-40' : ''
-                                            } ${isOverdue ? 'border-red-300' : isSoon ? 'border-amber-300' : 'border-slate-200'}`}
+                                            className={`min-w-0 overflow-hidden rounded-xl border bg-white p-4 shadow-2xs transition ${
+                                                bulkMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
+                                            } ${draggingId === o.id ? 'opacity-40' : ''} ${
+                                                isSelected
+                                                    ? 'border-blue-600 ring-2 ring-blue-600/20 bg-blue-50/30'
+                                                    : isOverdue
+                                                      ? 'border-red-300'
+                                                      : isSoon
+                                                        ? 'border-amber-300'
+                                                        : 'border-slate-200'
+                                            }`}
                                         >
                                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                                                 <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-xs text-slate-600">
-                                                    <Receipt className="size-3.5 shrink-0 text-slate-400" />
+                                                    {bulkMode ? (
+                                                        isSelected ? (
+                                                            <CheckSquare className="size-4 shrink-0 text-blue-700" />
+                                                        ) : (
+                                                            <Square className="size-4 shrink-0 text-slate-400" />
+                                                        )
+                                                    ) : (
+                                                        <Receipt className="size-3.5 shrink-0 text-slate-400" />
+                                                    )}
                                                     <span className="truncate">{o.invoice_code}</span>
                                                 </span>
                                                 {dueInfo && (
@@ -1922,38 +2256,64 @@ export function ProcessBoardWindow({ state, service, notify, reload, initialTab 
                                                 </div>
                                             )}
 
-                                            <div className="mt-3 border-t border-slate-100 pt-3 space-y-2.5">
-                                                {column.needRack && (
-                                                    <select
-                                                        draggable={false}
-                                                        onDragStart={(event) => event.stopPropagation()}
-                                                        value={rackInputs[o.id] || 'Rak A-01'}
-                                                        onChange={(event) => setRackInputs({ ...rackInputs, [o.id]: event.target.value })}
-                                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs sm:text-sm font-semibold"
-                                                    >
-                                                        <option>Rak A-01</option>
-                                                        <option>Rak A-02</option>
-                                                        <option>Rak A-03</option>
-                                                        <option>Rak B-01</option>
-                                                        <option>Rak B-02</option>
-                                                        <option>Rak Sepatu</option>
-                                                    </select>
-                                                )}
+                                            {!bulkMode && (
+                                                <div className="mt-3 border-t border-slate-100 pt-3 space-y-2.5">
+                                                    {column.needRack && (
+                                                        <select
+                                                            draggable={false}
+                                                            onDragStart={(event) => event.stopPropagation()}
+                                                            value={rackInputs[o.id] || 'Rak A-01'}
+                                                            onChange={(event) => setRackInputs({ ...rackInputs, [o.id]: event.target.value })}
+                                                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs sm:text-sm font-semibold"
+                                                        >
+                                                            <option>Rak A-01</option>
+                                                            <option>Rak A-02</option>
+                                                            <option>Rak A-03</option>
+                                                            <option>Rak B-01</option>
+                                                            <option>Rak B-02</option>
+                                                            <option>Rak Sepatu</option>
+                                                        </select>
+                                                    )}
 
-                                                <button
-                                                    type="button"
-                                                    draggable={false}
-                                                    onDragStart={(event) => event.stopPropagation()}
-                                                    onClick={() => handleAdvance(o)}
-                                                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-blue-800"
-                                                >
-                                                    {columnIndex === BOARD_COLUMNS.length - 1 ? 'Diserahkan' : 'Lanjut'}
-                                                    <ArrowRight className="size-4" />
-                                                </button>
-                                            </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {columnIndex > 0 && (
+                                                            <button
+                                                                type="button"
+                                                                draggable={false}
+                                                                onDragStart={(event) => event.stopPropagation()}
+                                                                onClick={() => handleStepBack(o)}
+                                                                title={`Kembalikan ke ${BOARD_COLUMNS[columnIndex - 1].title}`}
+                                                                className="shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-center"
+                                                            >
+                                                                <ArrowLeft className="size-4" />
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            draggable={false}
+                                                            onDragStart={(event) => event.stopPropagation()}
+                                                            onClick={() => handleAdvance(o)}
+                                                            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-blue-800"
+                                                        >
+                                                            {columnIndex === BOARD_COLUMNS.length - 1 ? 'Diserahkan' : 'Lanjut'}
+                                                            <ArrowRight className="size-4" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
                                         </article>
                                     );
                                 })}
+
+                                {columnOrders.length > colLimit && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setColumnLimits((prev) => ({ ...prev, [column.id]: colLimit + 30 }))}
+                                        className="w-full py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-blue-700 transition"
+                                    >
+                                        Tampilkan 30 Lagi ({columnOrders.length - colLimit} tersisa)
+                                    </button>
+                                )}
                             </div>
                         </section>
                     );

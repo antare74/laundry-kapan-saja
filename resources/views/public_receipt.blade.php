@@ -122,7 +122,7 @@
                         $cleanPhone = '62'.substr($cleanPhone, 1);
                     }
                 @endphp
-                <a href="https://wa.me/{{ $cleanPhone }}?text={{ $waAsk }}" target="_blank" class="block text-center py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
+                <a href="https://api.whatsapp.com/send?phone={{ $cleanPhone }}&text={{ $waAsk }}" target="_blank" class="block text-center py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
                     💬 Hubungi WhatsApp Outlet (Aktifkan Update)
                 </a>
             @endif

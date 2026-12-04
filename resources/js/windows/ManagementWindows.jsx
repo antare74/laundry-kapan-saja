@@ -1426,7 +1426,7 @@ export function PayrollHrWindow({ state, service, notify, reload, initialTab }) 
             notify('Nomor WA karyawan belum diisi. Silakan lengkapi di tab Direktori Karyawan.', 'error');
             return;
         }
-        window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+        window.open(`https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
     };
 
     const periodPayrolls = (state.payrolls || []).filter((p) => p.period_label === period);
@@ -2186,8 +2186,8 @@ export function PayrollHrWindow({ state, service, notify, reload, initialTab }) 
                 const st = slipPayroll.user || allStaff.find((s) => Number(s.id) === Number(slipPayroll.user_id));
                 const commTotal = Number(slipPayroll.production_commission_total || 0) + Number(slipPayroll.courier_commission_total || 0);
                 return (
-                    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 print:static print:bg-white print:p-0">
-                        <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 space-y-4 print:shadow-none print:border-slate-300 print:max-w-none">
+                    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-0 sm:p-4 print:static print:bg-white print:p-0">
+                        <div className="bg-white rounded-none sm:rounded-2xl max-w-lg w-full h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto border-0 sm:border border-slate-200 shadow-2xl p-4 sm:p-6 space-y-4 print:h-auto print:max-h-none print:overflow-visible print:shadow-none print:border-slate-300 print:max-w-none">
                             <div className="flex items-start justify-between border-b border-slate-200 pb-3">
                                 <div>
                                     <div className="text-xs uppercase font-bold tracking-wider text-blue-700">{state.tenant?.name || 'KapanSaja Laundry'}</div>
@@ -2300,6 +2300,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
         instagram_handle: state.tenant?.instagram_handle || '',
         accent_color: state.tenant?.accent_color || 'blue',
         landing_enabled: state.tenant?.landing_enabled !== false,
+        wa_auto_notify: state.tenant?.wa_auto_notify !== false,
         owner_pin: '',
         parfum_options: state.tenant?.parfum_options?.length
             ? [...state.tenant.parfum_options]
@@ -2327,6 +2328,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                 instagram_handle: state.tenant.instagram_handle || '',
                 accent_color: state.tenant.accent_color || 'blue',
                 landing_enabled: state.tenant.landing_enabled !== false,
+                wa_auto_notify: state.tenant.wa_auto_notify !== false,
                 owner_pin: '',
                 parfum_options: state.tenant.parfum_options?.length
                     ? [...state.tenant.parfum_options]
@@ -2344,6 +2346,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
         state.tenant?.instagram_handle,
         state.tenant?.accent_color,
         state.tenant?.landing_enabled,
+        state.tenant?.wa_auto_notify,
         JSON.stringify(state.tenant?.parfum_options || []),
     ]);
 
@@ -2436,6 +2439,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                 instagram_handle: tForm.instagram_handle,
                 accent_color: tForm.accent_color,
                 landing_enabled: Boolean(tForm.landing_enabled),
+                wa_auto_notify: Boolean(tForm.wa_auto_notify),
                 owner_pin: tForm.owner_pin ? tForm.owner_pin : null,
                 parfum_options: tForm.parfum_options,
             });
@@ -2879,6 +2883,27 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                                 <Plus className="w-4 h-4" /> Tambah Aroma
                             </button>
                         </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
+                        <div>
+                            <div className="flex items-center gap-2 font-bold text-slate-900 text-sm sm:text-base">
+                                <MessageCircle className="w-4 h-4 text-emerald-600" />
+                                <span>Notifikasi WA Otomatis ke Pelanggan</span>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                                Kirim WA saat nota dibuat, cucian siap diambil, dan pembayaran lunas. Tiap pesan memakai 1 token WA (sisa: <strong>{state.tenant?.wa_token_balance ?? 0}</strong>).
+                            </p>
+                        </div>
+                        <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={Boolean(tForm.wa_auto_notify)}
+                                onChange={(e) => setTForm({ ...tForm, wa_auto_notify: e.target.checked })}
+                                className="rounded border-slate-300 text-emerald-600"
+                            />
+                            <span>Aktifkan WA Otomatis</span>
+                        </label>
                     </div>
 
                     <div className="space-y-3.5 border-t border-slate-200 pt-4">

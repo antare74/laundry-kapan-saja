@@ -21,11 +21,12 @@ class Tenant extends Model
             'subscription_ends_at' => 'datetime',
             'parfum_options_json' => 'array',
             'landing_enabled' => 'boolean',
+            'wa_auto_notify' => 'boolean',
         ];
     }
 
     /**
-     * Format Indonesian phone number into a clickable wa.me URL.
+     * Format Indonesian phone number into a clickable WhatsApp chat URL.
      */
     public static function formatWhatsappUrl(?string $phone, ?string $message = null): ?string
     {
@@ -40,9 +41,10 @@ class Tenant extends Model
             $digits = '62'.$digits;
         }
 
-        $url = "https://wa.me/{$digits}";
+        // api.whatsapp.com langsung, bukan redirect wa.me yang kadang merusak emoji jadi "�".
+        $url = "https://api.whatsapp.com/send?phone={$digits}";
         if ($message !== null && $message !== '') {
-            $url .= '?text='.rawurlencode($message);
+            $url .= '&text='.rawurlencode($message);
         }
 
         return $url;

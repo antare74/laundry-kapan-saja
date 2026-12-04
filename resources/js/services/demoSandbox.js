@@ -908,6 +908,7 @@ export const demoSandboxService = {
             instagram_handle: payload.instagram_handle ?? current.instagram_handle ?? '',
             accent_color: payload.accent_color || current.accent_color || 'blue',
             landing_enabled: payload.landing_enabled !== undefined ? Boolean(payload.landing_enabled) : (current.landing_enabled ?? true),
+            wa_auto_notify: payload.wa_auto_notify !== undefined ? Boolean(payload.wa_auto_notify) : (current.wa_auto_notify ?? true),
             owner_pin: payload.owner_pin ? String(payload.owner_pin) : current.owner_pin,
             parfum_options: cleanParfums.length > 0 ? cleanParfums : ['Sakura Fresh', 'Sakura Lembut', 'Akasia Strong', 'Downy Mistik', 'Tanpa Parfum'],
         };

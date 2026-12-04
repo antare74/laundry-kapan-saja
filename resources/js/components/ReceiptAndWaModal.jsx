@@ -29,8 +29,8 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
     const rawBtLink = buildRawBtUrl(order, tenant?.name, branch);
 
     return (
-        <div className="fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 print:static print:bg-white print:p-0 print:backdrop-blur-none print:block">
-            <div className="bg-white text-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none print:border-none print:rounded-none print:w-auto">
+        <div className="fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4 print:static print:bg-white print:p-0 print:backdrop-blur-none print:block">
+            <div className="bg-white text-slate-900 w-full h-full sm:h-auto max-w-2xl rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-slate-200 overflow-hidden flex flex-col sm:max-h-[90vh] print:h-auto print:max-h-none print:shadow-none print:border-none print:rounded-none print:w-auto">
                 <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between print:hidden">
                     <div className="flex items-center gap-2">
                         <Printer className="w-4 h-4 text-cyan-400" />
@@ -167,7 +167,7 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
                                 </button>
 
                                 <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed">
-                                    <strong>Tips Anti-Boncos WA:</strong> Kirim via tombol 1-klik <code>wa.me</code> gratis Rp 0 selamanya & bebas blokir Meta! Atau gunakan Token WA Resmi jika ingin pengiriman otomatis di latar belakang.
+                                    <strong>Tips Anti-Boncos WA:</strong> Kirim via tombol 1-klik WhatsApp gratis Rp 0 selamanya & bebas blokir Meta! Atau gunakan Token WA Resmi jika ingin pengiriman otomatis di latar belakang.
                                 </div>
                             </div>
                         </div>

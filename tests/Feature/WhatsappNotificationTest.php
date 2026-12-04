@@ -90,4 +90,22 @@ class WhatsappNotificationTest extends TestCase
         Http::assertSentCount(1);
         $this->assertSame(5, $tenant->fresh()->wa_token_balance);
     }
+
+    public function test_owner_can_turn_off_automatic_wa_for_their_store(): void
+    {
+        $tenant = Tenant::findOrFail($this->cashier->tenant_id);
+        $owner = User::where('email', 'owner@berkahlaundry.id')->firstOrFail();
+        $balanceBefore = $tenant->wa_token_balance;
+
+        $this->actingAs($owner)->postJson('/api/workspace/tenant/update', [
+            'name' => $tenant->name,
+            'owner_name' => $tenant->owner_name,
+            'wa_auto_notify' => false,
+        ])->assertOk()->assertJsonPath('tenant.wa_auto_notify', false);
+
+        $this->createOrder();
+
+        Http::assertNothingSent();
+        $this->assertSame($balanceBefore, $tenant->fresh()->wa_token_balance);
+    }
 }

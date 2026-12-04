@@ -268,12 +268,12 @@ export function formatPieces(order, unit = 'Pcs') {
     return order?.total_pieces ? `${order.total_pieces} ${unit}` : 'Tidak dihitung';
 }
 
-/** Link wa.me ke nomor pelanggan (08xx → 628xx) dengan pesan terisi. */
+/** Link chat WA ke nomor pelanggan (08xx → 628xx) dengan pesan terisi. Pakai api.whatsapp.com langsung: redirect wa.me kadang merusak emoji jadi "�". */
 export function buildWaUrl(phone, text) {
     const cleanPhone = String(phone || '')
         .replace(/[^0-9]/g, '')
         .replace(/^0/, '62');
-    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+    return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(text)}`;
 }
 
 export function formatRp(num) {

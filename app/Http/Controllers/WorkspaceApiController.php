@@ -263,6 +263,7 @@ class WorkspaceApiController extends Controller
             'instagram_handle' => ['nullable', 'string', 'max:80'],
             'accent_color' => ['nullable', 'in:blue,emerald,violet,amber,rose,slate'],
             'landing_enabled' => ['nullable', 'boolean'],
+            'wa_auto_notify' => ['nullable', 'boolean'],
             'owner_pin' => ['nullable', 'digits_between:4,6'],
             'parfum_options' => ['nullable', 'array', 'max:20'],
             'parfum_options.*' => ['string', 'max:60'],
@@ -290,8 +291,10 @@ class WorkspaceApiController extends Controller
             $updates['accent_color'] = $validated['accent_color'];
         }
 
-        if (array_key_exists('landing_enabled', $validated)) {
-            $updates['landing_enabled'] = (bool) $validated['landing_enabled'];
+        foreach (['landing_enabled', 'wa_auto_notify'] as $flag) {
+            if (array_key_exists($flag, $validated)) {
+                $updates[$flag] = (bool) $validated[$flag];
+            }
         }
 
         if (! empty($validated['owner_pin'])) {

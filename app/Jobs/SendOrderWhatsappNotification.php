@@ -40,8 +40,8 @@ class SendOrderWhatsappNotification implements ShouldQueue
 
         $tenant = Tenant::find($order->tenant_id);
 
-        // Potong token secara atomik; saldo habis = pesan tidak dikirim.
-        if (! $tenant || Tenant::whereKey($tenant->id)->where('wa_token_balance', '>', 0)->decrement('wa_token_balance') === 0) {
+        // Owner mematikan WA otomatis, atau saldo token habis = pesan tidak dikirim. Token dipotong atomik.
+        if (! $tenant || ! $tenant->wa_auto_notify || Tenant::whereKey($tenant->id)->where('wa_token_balance', '>', 0)->decrement('wa_token_balance') === 0) {
             return;
         }
 

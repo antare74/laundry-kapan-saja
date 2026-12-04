@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ShoppingCart,
     PackageCheck,
@@ -25,6 +25,8 @@ import {
     MessageSquareWarning,
     Globe,
     ExternalLink,
+    ArrowLeft,
+    EllipsisVertical,
 } from 'lucide-react';
 import { createDataService, formatRp, getDueInfo } from './services/dataAdapter';
 import ReceiptAndWaModal from './components/ReceiptAndWaModal';
@@ -234,6 +236,7 @@ export default function DesktopOS({ mode }) {
     const [windowTabTick, setWindowTabTick] = useState(0);
     const [receiptOrder, setReceiptOrder] = useState(null);
     const [clock, setClock] = useState(() => new Date());
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     const notify = (msg, type = 'success') => {
         setToast({ msg, type });
@@ -290,10 +293,44 @@ export default function DesktopOS({ mode }) {
         setWindows((prev) => prev.map((w) => (w.key === key ? { ...w, maximized: !w.maximized } : w)));
     };
 
+    /**
+     * Tombol back HP/browser menutup jendela aktif, bukan keluar dari aplikasi: tiap jendela terbuka
+     * punya satu entri history. Tutup lewat UI = history.back(), lalu popstate yang benar-benar menutup.
+     */
+    const closeFromHistoryRef = useRef(() => {});
+    closeFromHistoryRef.current = () => {
+        if (receiptOrder) {
+            setReceiptOrder(null);
+        } else if (activeWinKey) {
+            closeWindow(activeWinKey);
+        }
+    };
+
+    const requestCloseWindow = (key) => {
+        if (window.history.state?.ksWindow && key === activeWinKey) {
+            window.history.back();
+        } else {
+            closeWindow(key);
+        }
+    };
+
+    useEffect(() => {
+        const isVisible = windows.some((w) => w.key === activeWinKey && !w.minimized);
+        if (isVisible && !window.history.state?.ksWindow) {
+            window.history.pushState({ ksWindow: true }, '');
+        }
+    }, [activeWinKey, windows]);
+
+    useEffect(() => {
+        const onPopState = () => closeFromHistoryRef.current();
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, []);
+
     useEffect(() => {
         const onKeyDown = (e) => {
             if (e.key === 'Escape' && activeWinKey && !receiptOrder) {
-                closeWindow(activeWinKey);
+                requestCloseWindow(activeWinKey);
             }
         };
         window.addEventListener('keydown', onKeyDown);
@@ -402,6 +439,95 @@ export default function DesktopOS({ mode }) {
 
     return (
         <div className="h-dvh w-screen relative overflow-hidden flex flex-col bg-[#E8EEF5] text-slate-900 print:bg-white print:h-auto print:overflow-visible">
+            {/* APP BAR HP: pengganti taskbar Windows di layar kecil */}
+            <header className="sm:hidden shrink-0 relative z-30 bg-blue-700 text-white px-4 py-3 flex items-center gap-3 shadow-md print:hidden">
+                <span className="w-10 h-10 rounded-xl bg-white text-blue-700 flex items-center justify-center font-extrabold text-sm shrink-0">KS</span>
+                <div className="min-w-0 flex-1">
+                    <div className="font-bold text-base leading-tight truncate">
+                        {userRole === 'superuser' ? 'Control Panel Superuser' : state.tenant?.name}
+                    </div>
+                    {userRole !== 'superuser' && (state.branches || []).length > 1 ? (
+                        <select
+                            value={state.active_branch_id}
+                            onChange={(e) => loadWorkspace(Number(e.target.value))}
+                            className="max-w-full truncate bg-transparent text-xs font-medium text-blue-100 outline-none"
+                        >
+                            {state.branches.map((b) => (
+                                <option key={b.id} value={b.id} className="text-slate-900">
+                                    {b.name}
+                                </option>
+                            ))}
+                        </select>
+                    ) : (
+                        <div className="text-xs font-medium text-blue-100 truncate capitalize">
+                            {userRole === 'superuser' ? 'laundry.kapansaja.com' : `${activeBranch?.name || 'Cabang Utama'} · ${userRole}`}
+                        </div>
+                    )}
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen((v) => !v)}
+                    aria-label="Menu"
+                    className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center active:bg-white/15"
+                >
+                    <EllipsisVertical className="w-5 h-5" />
+                </button>
+
+                {mobileMenuOpen && (
+                    <>
+                        <div className="fixed inset-0 z-40" onClick={() => setMobileMenuOpen(false)} />
+                        <div className="absolute right-3 top-full mt-1 z-50 w-56 rounded-xl bg-white text-slate-800 shadow-xl border border-slate-200 py-1.5 text-sm">
+                            {userRole === 'owner' && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setMobileMenuOpen(false);
+                                        openWindow('branches', 'profile');
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left font-medium active:bg-slate-100"
+                                >
+                                    <Globe className="w-4 h-4 text-blue-700" /> Atur Landing Page
+                                </button>
+                            )}
+                            {userRole === 'owner' && state.tenant?.slug && (
+                                <a
+                                    href={`/l/${state.tenant.slug}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 font-medium active:bg-slate-100"
+                                >
+                                    <ExternalLink className="w-4 h-4 text-blue-700" /> Lihat Web Toko
+                                </a>
+                            )}
+                            {isDemo ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setMobileMenuOpen(false);
+                                            handleResetDemo();
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left font-medium active:bg-slate-100"
+                                    >
+                                        <RotateCcw className="w-4 h-4 text-blue-700" /> Reset Demo
+                                    </button>
+                                    <a href="/register" className="w-full flex items-center gap-3 px-4 py-2.5 font-semibold text-blue-700 active:bg-slate-100">
+                                        <Store className="w-4 h-4" /> Daftar Gratis
+                                    </a>
+                                </>
+                            ) : (
+                                <form method="POST" action="/logout">
+                                    <input type="hidden" name="_token" value={document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''} />
+                                    <button type="submit" className="w-full flex items-center gap-3 px-4 py-2.5 text-left font-medium text-red-700 active:bg-red-50">
+                                        <LogOut className="w-4 h-4" /> Keluar
+                                    </button>
+                                </form>
+                            )}
+                        </div>
+                    </>
+                )}
+            </header>
+
             {/* AREA DESKTOP UTAMA: Mengisi layar secara penuh & lega tanpa space kosong besar */}
             <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col print:hidden">
                 <div className="w-full max-w-7xl mx-auto flex flex-col gap-5">
@@ -426,9 +552,9 @@ export default function DesktopOS({ mode }) {
                     )}
 
                     {/* Bar Identitas Toko, Ringkasan Inline & Shortcut Landing Page */}
-                    <div className="bg-white border border-slate-300/90 rounded-2xl px-4 sm:px-5 py-4 flex flex-col gap-3.5 shadow-2xs shrink-0">
-                        <div className="flex flex-wrap items-center justify-between gap-3.5">
-                            <div className="flex items-center gap-3 min-w-0">
+                    <div className="bg-white border border-slate-300/90 rounded-2xl px-3 sm:px-5 py-3 sm:py-4 flex flex-col gap-3.5 shadow-2xs shrink-0">
+                        <div className={`flex-wrap items-center justify-between gap-3.5 ${isDemo ? 'flex' : 'hidden sm:flex'}`}>
+                            <div className="hidden sm:flex items-center gap-3 min-w-0">
                                 <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-700 text-white flex items-center justify-center font-bold text-sm shrink-0">
                                     KS
                                 </span>
@@ -452,7 +578,7 @@ export default function DesktopOS({ mode }) {
 
                             <div className="flex flex-wrap items-center gap-2">
                                 {userRole === 'owner' && (
-                                    <div className="flex flex-wrap items-center gap-2">
+                                    <div className="hidden sm:flex flex-wrap items-center gap-2">
                                         <button
                                             type="button"
                                             onClick={() => openWindow('branches', 'profile')}
@@ -503,17 +629,17 @@ export default function DesktopOS({ mode }) {
                         </div>
 
                         {userRole !== 'superuser' && (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-2 border-t border-slate-100">
+                            <div className={`grid grid-cols-3 gap-2 sm:gap-3 sm:pt-2 sm:border-t border-slate-100 ${isDemo ? 'max-sm:pt-3 max-sm:border-t' : ''}`}>
                                 <button
                                     type="button"
                                     onClick={() => userRole === 'owner' ? openWindow('reports') : openWindow('shift')}
-                                    className="flex items-center gap-3 text-left px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition"
+                                    className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition min-w-0"
                                 >
-                                    <span className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                                         <BadgeDollarSign className="w-5 h-5" />
                                     </span>
-                                    <div className="min-w-0">
-                                        <span className="text-xs sm:text-sm text-slate-500 block">Omzet Lunas</span>
+                                    <div className="min-w-0 w-full">
+                                        <span className="text-[11px] sm:text-sm text-slate-500 block">Omzet Lunas</span>
                                         <span className="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums truncate block mt-0.5">
                                             {formatRp(state.metrics?.branch_revenue)}
                                         </span>
@@ -522,13 +648,13 @@ export default function DesktopOS({ mode }) {
                                 <button
                                     type="button"
                                     onClick={() => openWindow('process')}
-                                    className="flex items-center gap-3 text-left px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/70 transition"
+                                    className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/70 transition min-w-0"
                                 >
-                                    <span className="w-10 h-10 rounded-xl bg-white border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
                                         <Sparkles className="w-5 h-5" />
                                     </span>
-                                    <div className="min-w-0">
-                                        <span className="text-xs sm:text-sm text-slate-600 block">Sedang Proses</span>
+                                    <div className="min-w-0 w-full">
+                                        <span className="text-[11px] sm:text-sm text-slate-600 block">Sedang Proses</span>
                                         <span className="text-sm sm:text-base font-extrabold text-blue-700 tabular-nums block mt-0.5">
                                             {inProcessCount} Nota
                                         </span>
@@ -537,13 +663,13 @@ export default function DesktopOS({ mode }) {
                                 <button
                                     type="button"
                                     onClick={() => openWindow('pickup_pay')}
-                                    className="flex items-center gap-3 text-left px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/70 transition"
+                                    className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/70 transition min-w-0"
                                 >
-                                    <span className="w-10 h-10 rounded-xl bg-white border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
                                         <PackageCheck className="w-5 h-5" />
                                     </span>
-                                    <div className="min-w-0">
-                                        <span className="text-xs sm:text-sm text-slate-600 block">Siap Diambil</span>
+                                    <div className="min-w-0 w-full">
+                                        <span className="text-[11px] sm:text-sm text-slate-600 block">Siap Diambil</span>
                                         <span className="text-sm sm:text-base font-extrabold text-emerald-700 tabular-nums block mt-0.5">
                                             {readyCount} Nota
                                         </span>
@@ -555,7 +681,7 @@ export default function DesktopOS({ mode }) {
 
                     {/* Bar Peringatan Operasional: Overdue, Komplain Baju Hilang & Pengajuan Izin Menunggu ACC */}
                     {userRole !== 'superuser' && (overdueCount > 0 || openComplaintsCount > 0 || (userRole === 'owner' && pendingLeaveCount > 0)) && (
-                        <div className="flex flex-wrap items-center gap-2.5 px-1">
+                        <div className="flex flex-wrap items-center gap-2.5 px-1 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:px-0">
                             {overdueCount > 0 && (
                                 <button
                                     type="button"
@@ -617,21 +743,21 @@ export default function DesktopOS({ mode }) {
                     )}
 
                     {/* Menu Aplikasi Dikelompokkan Berdasarkan Fungsi Agar Mudah Dipahami */}
-                    <div className="space-y-6 pb-6">
+                    <div className="space-y-3.5 sm:space-y-6 pb-6">
                         {APP_GROUPS.map((grp, grpIdx) => {
                             const groupApps = visibleApps.filter((a) => a.group === grp.key);
                             if (groupApps.length === 0) return null;
 
                             return (
-                                <section key={grp.key} className={`space-y-3.5 ${grpIdx > 0 ? 'border-t border-slate-300/70 pt-5' : ''}`}>
-                                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200/80 pb-2 px-1">
+                                <section key={grp.key} className={`space-y-3.5 max-sm:bg-white max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:p-3.5 ${grpIdx > 0 ? 'sm:border-t sm:border-slate-300/70 sm:pt-5' : ''}`}>
+                                    <div className="flex flex-wrap items-baseline justify-between gap-2 sm:border-b border-slate-200/80 sm:pb-2 px-1">
                                         <h2 className="text-sm sm:text-base font-bold text-slate-800">
                                             {grp.title}
                                         </h2>
-                                        <span className="text-xs sm:text-sm text-slate-500">{grp.subtitle}</span>
+                                        <span className="hidden sm:inline text-sm text-slate-500">{grp.subtitle}</span>
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
+                                    <div className="grid grid-cols-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-1.5 gap-y-4 sm:gap-4">
                                         {groupApps.map((app) => {
                                             const Icon = app.icon;
                                             const badgeCount = app.badge ? app.badge(state) : 0;
@@ -643,15 +769,24 @@ export default function DesktopOS({ mode }) {
                                                 <button
                                                     key={app.key}
                                                     onClick={() => openWindow(app.key)}
-                                                    className={`group relative bg-white hover:bg-slate-50/90 rounded-2xl p-4 sm:p-5 border transition-all text-left flex sm:flex-col items-center sm:items-start gap-4 sm:gap-3.5 shadow-2xs hover:shadow-md ${
-                                                        isOpen ? 'border-blue-700 ring-2 ring-blue-700/15' : 'border-slate-300/80 hover:border-slate-400'
+                                                    className={`group relative transition-all flex flex-col items-center gap-1.5 text-center active:scale-95 sm:active:scale-100 sm:text-left sm:items-start sm:gap-3.5 sm:bg-white sm:hover:bg-slate-50/90 sm:rounded-2xl sm:p-5 sm:border sm:shadow-2xs sm:hover:shadow-md ${
+                                                        isOpen ? 'sm:border-blue-700 sm:ring-2 sm:ring-blue-700/15' : 'sm:border-slate-300/80 sm:hover:border-slate-400'
                                                     }`}
                                                 >
                                                     <div className="flex items-start justify-between sm:w-full gap-2 shrink-0">
                                                         <div
-                                                            className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border flex items-center justify-center transition group-hover:scale-105 ${app.iconBg}`}
+                                                            className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border flex items-center justify-center transition group-hover:scale-105 ${app.iconBg}`}
                                                         >
                                                             <Icon className="w-7 h-7 sm:w-9 sm:h-9" strokeWidth={1.8} />
+                                                            {badgeCount > 0 && (
+                                                                <span
+                                                                    className={`sm:hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full text-white font-bold text-[11px] flex items-center justify-center tabular-nums ring-2 ring-white ${
+                                                                        hasOverdueChip || hasComplaintChip ? 'bg-red-600' : 'bg-blue-700'
+                                                                    }`}
+                                                                >
+                                                                    {badgeCount}
+                                                                </span>
+                                                            )}
                                                         </div>
 
                                                         <div className="hidden sm:flex flex-col items-end gap-1">
@@ -677,36 +812,13 @@ export default function DesktopOS({ mode }) {
                                                         </div>
                                                     </div>
 
-                                                    <div className="min-w-0 flex-1 sm:w-full">
+                                                    <div className="min-w-0 w-full sm:flex-1">
                                                         <div className="flex items-center justify-between gap-2">
-                                                            <div className="text-base sm:text-lg font-bold text-slate-900 leading-snug group-hover:text-blue-700 transition">
+                                                            <div className="w-full text-[11px] leading-tight font-semibold line-clamp-2 sm:w-auto sm:text-lg sm:leading-snug sm:font-bold text-slate-900 group-hover:text-blue-700 transition">
                                                                 {app.title}
                                                             </div>
-                                                            {badgeCount > 0 && (
-                                                                <span
-                                                                    className={`sm:hidden min-w-[26px] h-[26px] px-2 rounded-lg text-white font-bold text-xs flex items-center justify-center tabular-nums shrink-0 ${
-                                                                        hasOverdueChip ? 'bg-red-600' : 'bg-blue-700'
-                                                                    }`}
-                                                                >
-                                                                    {badgeCount}
-                                                                </span>
-                                                            )}
                                                         </div>
-                                                        <div className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">{app.desc}</div>
-                                                        {(hasOverdueChip || hasComplaintChip) && (
-                                                            <div className="flex sm:hidden flex-wrap gap-1.5 mt-2">
-                                                                {hasOverdueChip && (
-                                                                    <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-xs font-bold">
-                                                                        {overdueCount} Telat
-                                                                    </span>
-                                                                )}
-                                                                {hasComplaintChip && (
-                                                                    <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
-                                                                        {openComplaintsCount} Komplain
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        )}
+                                                        <div className="hidden sm:block text-sm text-slate-600 mt-1 leading-relaxed">{app.desc}</div>
                                                     </div>
                                                 </button>
                                             );
@@ -722,24 +834,32 @@ export default function DesktopOS({ mode }) {
             {/* JENDELA MODAL WINDOWS 11 (Full-screen sampai bawah di HP menutupi taskbar, Lega & Stabil di Desktop) */}
             {activeWindowObj && activeMeta && (
                 <div
-                    onClick={() => closeWindow(activeWindowObj.key)}
+                    onClick={() => requestCloseWindow(activeWindowObj.key)}
                     className="fixed inset-0 sm:bottom-15 z-[60] sm:z-40 bg-slate-900/35 flex items-center justify-center p-0 sm:p-4 lg:p-6 print:hidden"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className={`window-panel bg-white shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 flex flex-col overflow-hidden transition-all ${
+                        className={`window-panel bg-white shadow-[0_24px_60px_rgba(15,23,42,0.24)] border border-slate-300 max-sm:border-0 flex flex-col overflow-hidden transition-all ${
                             activeWindowObj.maximized
                                 ? 'w-full h-full max-w-none max-h-none rounded-none'
                                 : `w-full h-full sm:h-auto sm:w-[96vw] ${activeMeta.size || 'sm:max-w-6xl sm:min-h-[76vh]'} sm:max-h-[88vh] rounded-none sm:rounded-xl`
                         }`}
                     >
                         {/* Titlebar Asli Gaya Windows Desktop */}
-                        <div className="h-13 bg-[#F3F4F6] border-b border-slate-300 pl-5 pr-0 flex items-center justify-between shrink-0">
-                            <div className="flex items-center gap-3">
-                                <div className={`w-9 h-9 rounded-lg border flex items-center justify-center ${activeMeta.iconBg}`}>
+                        <div className="h-14 sm:h-13 bg-white sm:bg-[#F3F4F6] border-b border-slate-200 sm:border-slate-300 pl-1 sm:pl-5 pr-0 flex items-center justify-between shrink-0 max-sm:shadow-sm">
+                            <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => requestCloseWindow(activeWindowObj.key)}
+                                    aria-label="Kembali"
+                                    className="sm:hidden w-11 h-11 rounded-full flex items-center justify-center text-slate-800 active:bg-slate-100"
+                                >
+                                    <ArrowLeft className="w-5 h-5" />
+                                </button>
+                                <div className={`hidden sm:flex w-9 h-9 rounded-lg border items-center justify-center ${activeMeta.iconBg}`}>
                                     <activeMeta.icon className="w-5 h-5" strokeWidth={2} />
                                 </div>
-                                <span className="font-bold text-slate-900 text-base lg:text-lg">{activeMeta.title}</span>
+                                <span className="font-bold text-slate-900 text-base lg:text-lg truncate">{activeMeta.title}</span>
                                 <span className="hidden sm:inline text-xs sm:text-sm text-slate-500">{activeMeta.desc}</span>
                             </div>
 
@@ -747,15 +867,16 @@ export default function DesktopOS({ mode }) {
                                 {activeWindowObj.key !== 'guide' && (
                                     <button
                                         onClick={() => openWindow('guide', activeWindowObj.key)}
+                                        aria-label="Panduan"
                                         className="h-full px-3.5 text-slate-700 hover:bg-slate-200 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition"
                                     >
-                                        <HelpCircle className="w-4 h-4 text-blue-700" /> Panduan
+                                        <HelpCircle className="w-5 h-5 sm:w-4 sm:h-4 text-blue-700" /> <span className="hidden sm:inline">Panduan</span>
                                     </button>
                                 )}
                                 <button
                                     onClick={() => toggleMinimize(activeWindowObj.key)}
                                     title="Tunda ke Taskbar"
-                                    className="h-full w-12 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition"
+                                    className="hidden sm:flex h-full w-12 items-center justify-center text-slate-600 hover:bg-slate-200 transition"
                                 >
                                     <Minus className="w-4 h-4" />
                                 </button>
@@ -767,9 +888,9 @@ export default function DesktopOS({ mode }) {
                                     <Maximize2 className="w-4 h-4" />
                                 </button>
                                 <button
-                                    onClick={() => closeWindow(activeWindowObj.key)}
+                                    onClick={() => requestCloseWindow(activeWindowObj.key)}
                                     title="Tutup Jendela"
-                                    className="h-full w-13 flex items-center justify-center text-slate-600 hover:bg-red-600 hover:text-white transition"
+                                    className="hidden sm:flex h-full w-13 items-center justify-center text-slate-600 hover:bg-red-600 hover:text-white transition"
                                 >
                                     <X className="w-4 h-4" />
                                 </button>
@@ -794,7 +915,7 @@ export default function DesktopOS({ mode }) {
             )}
 
             {/* TASKBAR BAWAH WINDOWS 11 */}
-            <footer className="h-15 px-4 sm:px-6 bg-[#F3F4F6] border-t border-slate-300 text-slate-800 flex items-center justify-between z-50 text-sm print:hidden shrink-0">
+            <footer className="hidden sm:flex h-15 px-4 sm:px-6 bg-[#F3F4F6] border-t border-slate-300 text-slate-800 items-center justify-between z-50 text-sm print:hidden shrink-0">
                 <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <a href="/" className="flex shrink-0 items-center gap-2 pr-1" title="KapanSaja Laundry">
                         <span className="w-9 h-9 rounded-lg bg-blue-700 text-white flex items-center justify-center font-bold text-xs">
@@ -900,7 +1021,7 @@ export default function DesktopOS({ mode }) {
 
             {toast && (
                 <div
-                    className={`fixed bottom-18 right-5 z-[95] max-w-md px-4 py-3 rounded-lg shadow-lg font-medium text-xs sm:text-sm border print:hidden ${
+                    className={`fixed bottom-18 right-5 max-sm:bottom-5 max-sm:left-4 max-sm:right-4 z-[95] max-w-md px-4 py-3 rounded-lg shadow-lg font-medium text-xs sm:text-sm border print:hidden ${
                         toast.type === 'error'
                             ? 'bg-red-50 text-red-900 border-red-300'
                             : 'bg-slate-900 text-white border-slate-800'

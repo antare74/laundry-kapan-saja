@@ -1,9 +1,17 @@
 {
-    "name": "KapanSaja Laundry — Desktop UMKM",
-    "short_name": "KapanSaja Laundry",
+    "name": "KapanSaja Laundry",
+    "short_name": "KapanSaja",
+    "id": "/app",
     "start_url": "/app",
+    "scope": "/",
     "display": "standalone",
-    "background_color": "#0C1426",
+    "orientation": "portrait",
+    "background_color": "#E8EEF5",
     "theme_color": "#1d4ed8",
-    "description": "Platform kasir, kontrol cucian, absensi GPS 300m, dan rekap gaji laundry UMKM di laundry.kapansaja.com."
+    "description": "Platform kasir, kontrol cucian, absensi GPS, dan rekap gaji laundry UMKM di laundry.kapansaja.com.",
+    "icons": [
+        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
 }

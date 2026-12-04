@@ -57,4 +57,20 @@ class PasswordResetTest extends TestCase
 
         $this->assertFalse(Hash::check('sandiBaru123', $user->fresh()->password));
     }
+
+    public function test_reset_link_ignores_spoofed_host_header(): void
+    {
+        Notification::fake();
+        config(['app.url' => 'https://laundry.kapansaja.com']);
+        $user = User::factory()->create(['email' => 'korban@laundry.id']);
+
+        $this->withServerVariables(['HTTP_HOST' => 'situs-penyerang.test'])
+            ->post('/forgot-password', ['email' => 'korban@laundry.id']);
+
+        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
+            $this->assertStringStartsWith('https://laundry.kapansaja.com/reset-password/', $notification->toMail($user)->actionUrl);
+
+            return true;
+        });
+    }
 }

@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css'])
 </head>
-<body class="min-h-screen bg-[#F7F9FC] text-slate-900 antialiased pb-20 sm:pb-0" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
+<body class="min-h-screen {{ ($landingConfig['layout_style'] ?? 'modern') === 'warm' ? 'bg-[#FAF7F2]' : 'bg-[#F7F9FC]' }} text-slate-900 antialiased pb-20 sm:pb-0" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
 @php
     $words = preg_split('/\s+/', trim((string) $tenant->name)) ?: ['L'];
     $initials = strtoupper(mb_substr($words[0], 0, 1).(isset($words[1]) ? mb_substr($words[1], 0, 1) : mb_substr($words[0], 1, 1)));
@@ -18,10 +18,29 @@
     $tagline = $tenant->tagline ?: 'Cucian bersih, rapi, wangi tahan lama, dan terlacak lewat Nota Digital.';
     $about = $tenant->about_text ?: "{$tenant->name} melayani cuci kiloan, satuan, dan perawatan pakaian dengan pilihan parfum lengkap serta proses pengerjaan yang transparan.";
     $operatingHours = $tenant->operating_hours ?: 'Buka Setiap Hari · 07.00 – 21.00 WIB';
+    $cfg = $landingConfig ?? $tenant->landingConfig();
+    $layoutStyle = $cfg['layout_style'] ?? 'modern';
+    $pageBg = $layoutStyle === 'warm' ? 'bg-[#FAF7F2]' : 'bg-[#F7F9FC]';
+    $isBoldHero = $layoutStyle === 'bold';
+    $waDigits = preg_replace('/\D+/', '', (string) ($tenant->phone_wa ?: $mainBranch?->phone_wa));
+    if (str_starts_with($waDigits, '0')) {
+        $waDigits = '62'.substr($waDigits, 1);
+    } elseif (str_starts_with($waDigits, '8')) {
+        $waDigits = '62'.$waDigits;
+    }
 @endphp
 
+    @if (! empty($cfg['promo_banner']))
+        <div class="bg-gradient-to-r {{ $palette['gradient'] }} text-white px-4 py-2 text-center text-xs sm:text-sm font-semibold">
+            <span class="inline-flex items-center gap-1.5">
+                <span class="inline-block size-2 rounded-full bg-white animate-pulse"></span>
+                {{ $cfg['promo_banner'] }}
+            </span>
+        </div>
+    @endif
+
     <!-- Sticky Header -->
-    <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-[#F7F9FC]/95 backdrop-blur-md">
+    <header class="sticky top-0 z-30 border-b border-slate-200/80 {{ $pageBg }}/95 backdrop-blur-md">
         <div class="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
             <a href="#top" class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <span class="grid size-9 sm:size-10 shrink-0 place-items-center rounded-xl text-xs font-extrabold tracking-tight shadow-sm {{ $palette['avatar'] }}">
@@ -55,6 +74,9 @@
         <!-- Mobile Quick Section Pills -->
         <nav aria-label="Navigasi Cepat Seluler" class="flex md:hidden items-center gap-2 overflow-x-auto border-t border-slate-200/70 bg-white/80 px-4 py-2 text-xs font-semibold text-slate-600 no-scrollbar">
             <a href="#layanan" class="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 transition active:scale-95">Layanan &amp; Harga</a>
+            @if ($cfg['show_order_calculator'] && $packages->isNotEmpty() && $waDigits !== '')
+                <a href="#pesan" class="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 transition active:scale-95">Estimasi &amp; Pesan</a>
+            @endif
             <a href="#parfum" class="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 transition active:scale-95">Pilihan Parfum</a>
             <a href="#cabang" class="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 transition active:scale-95">Cabang &amp; Lokasi</a>
             @if ($igHandle)
@@ -67,12 +89,13 @@
 
     <main id="top">
         <!-- Hero Section -->
-        <section class="relative overflow-hidden px-4 pb-10 pt-7 sm:px-8 sm:pt-14 lg:pb-18">
+        <section class="relative overflow-hidden px-4 pb-10 pt-7 sm:px-8 sm:pt-14 lg:pb-16 {{ $isBoldHero ? 'bg-slate-950 text-white' : '' }}">
             <div class="mx-auto grid max-w-6xl items-center gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.85fr)] lg:gap-10">
-                <div>
+                <div class="reveal-up">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider {{ $palette['badge'] }}">
-                            {{ $branches->count() }} {{ $branches->count() === 1 ? 'Outlet Aktif' : 'Cabang Aktif' }}
+                        <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider {{ $isBoldHero ? 'border-white/20 bg-white/10 text-white' : $palette['badge'] }}">
+                            <span class="size-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            {{ ! empty($cfg['hero_badge']) ? $cfg['hero_badge'] : ($branches->count() . ' ' . ($branches->count() === 1 ? 'Outlet Aktif' : 'Cabang Aktif')) }}
                         </span>
                         @if ($ratingAvg !== null)
                             <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">
@@ -81,13 +104,13 @@
                         @endif
                     </div>
 
-                    <h1 class="mt-4 text-3xl font-extrabold leading-[1.12] tracking-tight text-slate-900 sm:mt-5 sm:text-4xl lg:text-5xl">
+                    <h1 class="mt-4 text-3xl font-extrabold leading-[1.12] tracking-tight {{ $isBoldHero ? 'text-white' : 'text-slate-900' }} sm:mt-5 sm:text-4xl lg:text-5xl">
                         {{ $tenant->name }}
                     </h1>
-                    <p class="mt-2.5 text-base font-semibold text-slate-700 sm:mt-3 sm:text-xl">
+                    <p class="mt-2.5 text-base font-semibold {{ $isBoldHero ? 'text-slate-200' : 'text-slate-700' }} sm:mt-3 sm:text-xl">
                         {{ $tagline }}
                     </p>
-                    <p class="mt-3 max-w-xl text-sm leading-relaxed text-slate-600 sm:mt-4 sm:text-base">
+                    <p class="mt-3 max-w-xl text-sm leading-relaxed {{ $isBoldHero ? 'text-slate-300' : 'text-slate-600' }} sm:mt-4 sm:text-base">
                         {{ $about }}
                     </p>
 
@@ -100,11 +123,11 @@
                         @endif
                         <div class="grid grid-cols-2 sm:flex gap-2.5">
                             <a href="#layanan"
-                               class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50">
+                               class="inline-flex min-h-[44px] items-center justify-center rounded-xl border {{ $isBoldHero ? 'border-white/20 bg-white/10 text-white hover:bg-white/20' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50' }} px-4 py-2.5 text-sm font-semibold transition">
                                 Daftar Harga
                             </a>
                             <a href="#cabang"
-                               class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-white sm:border-transparent sm:bg-transparent">
+                               class="inline-flex min-h-[44px] items-center justify-center rounded-xl border {{ $isBoldHero ? 'border-white/15 bg-transparent text-slate-200 hover:bg-white/10' : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white sm:border-transparent sm:bg-transparent' }} px-4 py-2.5 text-sm font-semibold transition">
                                 Lokasi Cabang →
                             </a>
                         </div>
@@ -154,6 +177,17 @@
                     </div>
                 </div>
             </div>
+
+            @if (! empty($cfg['highlights']))
+                <div class="mx-auto mt-7 sm:mt-10 max-w-6xl grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                    @foreach ($cfg['highlights'] as $hl)
+                        <div class="rounded-2xl border {{ $isBoldHero ? 'border-white/15 bg-white/10 text-white' : 'border-slate-200/80 bg-white text-slate-800 shadow-2xs' }} px-3.5 py-3 flex items-center gap-2.5">
+                            <span class="size-7 rounded-lg shrink-0 grid place-items-center text-xs font-extrabold {{ $palette['avatar'] }}">✓</span>
+                            <span class="text-xs sm:text-sm font-semibold leading-snug">{{ $hl }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </section>
 
         <!-- Layanan & Daftar Harga -->
@@ -268,6 +302,98 @@
             </div>
         </section>
 
+        @if ($cfg['show_order_calculator'] && $packages->isNotEmpty() && $waDigits !== '')
+            <!-- Kalkulator Estimasi & Pesan Cepat WA -->
+            <section id="pesan" class="scroll-mt-24 border-t border-slate-200/80 bg-white px-4 py-10 sm:px-8 sm:py-14">
+                <div class="mx-auto max-w-4xl rounded-3xl border border-slate-200 {{ $pageBg }} p-5 sm:p-8 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-[0.16em] {{ $palette['text'] }}">Hitung &amp; Pesan Cepat</p>
+                            <h2 class="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Estimasi Harga &amp; Jemput Cucian</h2>
+                        </div>
+                        <span class="self-start sm:self-auto rounded-full border px-3 py-1 text-xs font-semibold {{ $palette['badge'] }}">
+                            Langsung ke WhatsApp
+                        </span>
+                    </div>
+
+                    <div class="mt-5 grid gap-3.5 sm:grid-cols-2">
+                        <div>
+                            <label for="calc-pkg" class="block text-xs font-semibold text-slate-600 mb-1">Pilih Paket Layanan</label>
+                            <select id="calc-pkg" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none">
+                                @foreach ($packages as $pkg)
+                                    <option value="{{ $pkg->id }}" data-name="{{ $pkg->name }}" data-price="{{ (int) $pkg->price }}" data-unit="{{ $pkg->unit_type }}" data-min="{{ (float) ($pkg->min_qty ?: 1) }}">
+                                        {{ $pkg->name }} (Rp {{ number_format((int) $pkg->price, 0, ',', '.') }}/{{ $pkg->unit_type }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="calc-qty" class="block text-xs font-semibold text-slate-600 mb-1">Perkiraan (<span id="calc-unit-label">kg</span>)</label>
+                                <input id="calc-qty" type="number" min="1" step="0.5" value="3" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 outline-none">
+                            </div>
+                            <div>
+                                <label for="calc-parfum" class="block text-xs font-semibold text-slate-600 mb-1">Aroma Parfum</label>
+                                <select id="calc-parfum" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 outline-none">
+                                    @foreach ($parfums as $parfum)
+                                        <option value="{{ $parfum }}">{{ $parfum }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="calc-name" class="block text-xs font-semibold text-slate-600 mb-1">Nama Anda (Opsional)</label>
+                            <input id="calc-name" type="text" placeholder="Contoh: Ibu Sari" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none">
+                        </div>
+                        <div>
+                            <label for="calc-addr" class="block text-xs font-semibold text-slate-600 mb-1">Alamat Jemput / Catatan (Opsional)</label>
+                            <input id="calc-addr" type="text" placeholder="Contoh: Jl. Melati No. 12" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                        <div>
+                            <div class="text-xs text-slate-500 font-medium">Perkiraan Biaya Cucian</div>
+                            <div id="calc-total" class="text-2xl font-extrabold text-slate-900 tabular-nums">Rp 0</div>
+                            <div id="calc-min-note" class="hidden text-[11px] font-medium text-amber-700 mt-0.5"></div>
+                        </div>
+                        <a id="calc-wa-btn" href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer"
+                           class="inline-flex min-h-[46px] items-center justify-center rounded-xl px-5 py-3 text-sm font-bold shadow-md transition hover:-translate-y-0.5 {{ $palette['button'] }}">
+                            Kirim Pesanan via WhatsApp →
+                        </a>
+                    </div>
+                </div>
+            </section>
+        @endif
+
+        @if ($cfg['show_testimonials'] && $testimonials->isNotEmpty())
+            <!-- Ulasan Pelanggan -->
+            <section id="ulasan" class="scroll-mt-24 border-t border-slate-200/80 {{ $pageBg }} px-4 py-10 sm:px-8 sm:py-12">
+                <div class="mx-auto max-w-6xl">
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.16em] {{ $palette['text'] }}">Kata Pelanggan</p>
+                    <h2 class="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Ulasan Nyata Pelanggan</h2>
+                    <div class="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($testimonials as $rev)
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-2xs">
+                                <div class="space-y-2">
+                                    <div class="text-amber-500 text-sm tracking-tight">
+                                        {{ str_repeat('★', $rev['rating']) }}<span class="text-slate-300">{{ str_repeat('★', max(0, 5 - $rev['rating'])) }}</span>
+                                    </div>
+                                    <p class="text-xs sm:text-sm leading-relaxed text-slate-700">&ldquo;{{ $rev['feedback'] }}&rdquo;</p>
+                                </div>
+                                <div class="flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 pt-2.5">
+                                    <span class="font-bold text-slate-800">{{ $rev['name'] }}</span>
+                                    <span>{{ $rev['date'] }}</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+        @endif
+
         <!-- Cabang & Lokasi -->
         <section id="cabang" class="scroll-mt-24 border-t border-slate-200/80 bg-white px-4 py-10 sm:px-8 sm:py-14">
             <div class="mx-auto max-w-6xl">
@@ -378,6 +504,63 @@
                 </a>
             </div>
         </div>
+    @endif
+
+    @if ($cfg['show_order_calculator'] && $packages->isNotEmpty() && $waDigits !== '')
+        <script>
+            (() => {
+                const pkgEl = document.getElementById('calc-pkg');
+                const qtyEl = document.getElementById('calc-qty');
+                const parfumEl = document.getElementById('calc-parfum');
+                const nameEl = document.getElementById('calc-name');
+                const addrEl = document.getElementById('calc-addr');
+                const totalEl = document.getElementById('calc-total');
+                const unitEl = document.getElementById('calc-unit-label');
+                const minNoteEl = document.getElementById('calc-min-note');
+                const waBtn = document.getElementById('calc-wa-btn');
+                if (!pkgEl || !qtyEl || !waBtn) return;
+
+                const fmtRp = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+                const updateCalc = () => {
+                    const opt = pkgEl.options[pkgEl.selectedIndex];
+                    if (!opt) return;
+                    const price = Number(opt.dataset.price || 0);
+                    const unit = opt.dataset.unit || 'kg';
+                    const minQty = Number(opt.dataset.min || 1);
+                    const rawQty = Math.max(0.5, Number(qtyEl.value || 1));
+                    const billedQty = Math.max(rawQty, minQty);
+                    const total = price * billedQty;
+
+                    if (unitEl) unitEl.textContent = unit;
+                    if (totalEl) totalEl.textContent = fmtRp(total);
+                    if (minNoteEl) {
+                        if (rawQty < minQty) {
+                            minNoteEl.textContent = `Minimal order ${minQty} ${unit} (estimasi dihitung ${minQty} ${unit}).`;
+                            minNoteEl.classList.remove('hidden');
+                        } else {
+                            minNoteEl.classList.add('hidden');
+                        }
+                    }
+
+                    const lines = [
+                        `Halo ${@json($tenant->name)}, saya ingin pesan laundry:`,
+                        `• Paket: ${opt.dataset.name} (${rawQty} ${unit})`,
+                        parfumEl?.value ? `• Parfum: ${parfumEl.value}` : null,
+                        `• Estimasi biaya: ${fmtRp(total)}`,
+                        nameEl?.value.trim() ? `• Nama: ${nameEl.value.trim()}` : null,
+                        addrEl?.value.trim() ? `• Alamat/Catatan: ${addrEl.value.trim()}` : null,
+                    ].filter(Boolean).join('\n');
+
+                    waBtn.href = `https://api.whatsapp.com/send?phone={{ $waDigits }}&text=${encodeURIComponent(lines)}`;
+                };
+
+                [pkgEl, qtyEl, parfumEl, nameEl, addrEl].forEach((el) => {
+                    if (el) el.addEventListener('input', updateCalc);
+                    if (el) el.addEventListener('change', updateCalc);
+                });
+                updateCalc();
+            })();
+        </script>
     @endif
 
     @if ($packagesByCategory->count() > 1)

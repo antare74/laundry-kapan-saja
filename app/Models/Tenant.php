@@ -20,6 +20,7 @@ class Tenant extends Model
             'trial_ends_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
             'parfum_options_json' => 'array',
+            'landing_config_json' => 'array',
             'landing_enabled' => 'boolean',
             'wa_auto_notify' => 'boolean',
         ];
@@ -129,6 +130,40 @@ class Tenant extends Model
         }
 
         return $list;
+    }
+
+    /**
+     * Normalized customization settings for the tenant's public landing page.
+     *
+     * @return array<string, mixed>
+     */
+    public function landingConfig(): array
+    {
+        $raw = is_array($this->landing_config_json) ? $this->landing_config_json : [];
+        $defaultHighlights = [
+            'Cuci 1 Mesin 1 Pelanggan',
+            'Setrika Uap Rapi & Higienis',
+            'Antar-Jemput Tepat Waktu',
+            'Garansi Cuci Ulang 100%',
+        ];
+
+        $highlights = array_values(array_filter(array_map(
+            static fn ($item) => trim((string) $item),
+            is_array($raw['highlights'] ?? null) ? $raw['highlights'] : []
+        )));
+
+        $layout = in_array($raw['layout_style'] ?? 'modern', ['modern', 'bold', 'warm'], true)
+            ? $raw['layout_style']
+            : 'modern';
+
+        return [
+            'hero_badge' => trim((string) ($raw['hero_badge'] ?? '')),
+            'promo_banner' => trim((string) ($raw['promo_banner'] ?? '')),
+            'layout_style' => $layout,
+            'highlights' => $highlights !== [] ? array_slice($highlights, 0, 6) : $defaultHighlights,
+            'show_order_calculator' => array_key_exists('show_order_calculator', $raw) ? (bool) $raw['show_order_calculator'] : true,
+            'show_testimonials' => array_key_exists('show_testimonials', $raw) ? (bool) $raw['show_testimonials'] : true,
+        ];
     }
 
     public function branches(): HasMany

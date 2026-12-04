@@ -2294,6 +2294,17 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
     const [locForm, setLocForm] = useState({ latitude: -6.2261, longitude: 106.8583, gps_radius_meters: 300 });
     const [upgradePrompt, setUpgradePrompt] = useState(null);
     const [newParfumText, setNewParfumText] = useState('');
+    const defaultLandingCfg = (raw) => ({
+        hero_badge: raw?.hero_badge || '',
+        promo_banner: raw?.promo_banner || '',
+        layout_style: raw?.layout_style || 'modern',
+        highlights: Array.isArray(raw?.highlights) && raw.highlights.length > 0
+            ? [...raw.highlights]
+            : ['Cuci 1 Mesin 1 Pelanggan', 'Setrika Uap Rapi & Higienis', 'Antar-Jemput Tepat Waktu', 'Garansi Cuci Ulang 100%'],
+        show_order_calculator: raw?.show_order_calculator !== false,
+        show_testimonials: raw?.show_testimonials !== false,
+    });
+    const [newHighlightText, setNewHighlightText] = useState('');
     const [tForm, setTForm] = useState(() => ({
         name: state.tenant?.name || '',
         owner_name: state.tenant?.owner_name || '',
@@ -2310,6 +2321,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
         parfum_options: state.tenant?.parfum_options?.length
             ? [...state.tenant.parfum_options]
             : ['Sakura Fresh', 'Sakura Lembut', 'Akasia Strong', 'Downy Mistik', 'Tanpa Parfum'],
+        landing_config: defaultLandingCfg(state.tenant?.landing_config_json),
     }));
     const pkgFormRef = React.useRef(null);
     const branchFormRef = React.useRef(null);
@@ -2338,6 +2350,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                 parfum_options: state.tenant.parfum_options?.length
                     ? [...state.tenant.parfum_options]
                     : ['Sakura Fresh', 'Sakura Lembut', 'Akasia Strong', 'Downy Mistik', 'Tanpa Parfum'],
+                landing_config: defaultLandingCfg(state.tenant.landing_config_json),
             });
         }
     }, [
@@ -2353,6 +2366,7 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
         state.tenant?.landing_enabled,
         state.tenant?.wa_auto_notify,
         JSON.stringify(state.tenant?.parfum_options || []),
+        JSON.stringify(state.tenant?.landing_config_json || {}),
     ]);
 
     const branches = state.branches || [];
@@ -3039,6 +3053,170 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                                         {c.label}
                                     </button>
                                 ))}
+                            </div>
+                        </div>
+
+                        {/* Kustomisasi Tampilan & Fitur Interaktif Landing Page */}
+                        <div className="space-y-3.5 pt-3 border-t border-slate-200/80">
+                            <div>
+                                <label className="block text-xs text-slate-500 mb-1.5">Gaya Tampilan Halaman</label>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {[
+                                        { id: 'modern', label: 'Modern Terang', desc: 'Bersih & cerah' },
+                                        { id: 'bold', label: 'Bold Kontras', desc: 'Hero gelap elegan' },
+                                        { id: 'warm', label: 'Hangat Cream', desc: 'Ramah & santai' },
+                                    ].map((st) => (
+                                        <button
+                                            key={st.id}
+                                            type="button"
+                                            onClick={() =>
+                                                setTForm((prev) => ({
+                                                    ...prev,
+                                                    landing_config: { ...prev.landing_config, layout_style: st.id },
+                                                }))
+                                            }
+                                            className={`p-2.5 rounded-xl border text-left transition ${
+                                                tForm.landing_config?.layout_style === st.id
+                                                    ? 'border-blue-700 bg-blue-50/70 text-blue-900 ring-1 ring-blue-700/20'
+                                                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            <div className="text-xs font-bold">{st.label}</div>
+                                            <div className="text-[11px] text-slate-500">{st.desc}</div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="grid sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs text-slate-500 mb-1">Banner Promo Atas (Opsional)</label>
+                                    <input
+                                        value={tForm.landing_config?.promo_banner || ''}
+                                        onChange={(e) =>
+                                            setTForm((prev) => ({
+                                                ...prev,
+                                                landing_config: { ...prev.landing_config, promo_banner: e.target.value },
+                                            }))
+                                        }
+                                        placeholder="misal: Gratis antar-jemput min. 3kg!"
+                                        className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs text-slate-500 mb-1">Badge Hero (Opsional)</label>
+                                    <input
+                                        value={tForm.landing_config?.hero_badge || ''}
+                                        onChange={(e) =>
+                                            setTForm((prev) => ({
+                                                ...prev,
+                                                landing_config: { ...prev.landing_config, hero_badge: e.target.value },
+                                            }))
+                                        }
+                                        placeholder="misal: Buka & Siap Jemput Sekarang"
+                                        className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="block text-xs text-slate-500">Poin Keunggulan Laundry (Maks. 6)</label>
+                                <div className="flex flex-wrap gap-2">
+                                    {(tForm.landing_config?.highlights || []).map((hl, idx) => (
+                                        <span key={idx} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-300 text-slate-800 text-xs font-medium">
+                                            <span>{hl}</span>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setTForm((prev) => ({
+                                                        ...prev,
+                                                        landing_config: {
+                                                            ...prev.landing_config,
+                                                            highlights: prev.landing_config.highlights.filter((_, i) => i !== idx),
+                                                        },
+                                                    }))
+                                                }
+                                                className="text-slate-400 hover:text-red-600"
+                                            >
+                                                <X className="w-3.5 h-3.5" />
+                                            </button>
+                                        </span>
+                                    ))}
+                                </div>
+                                {(tForm.landing_config?.highlights || []).length < 6 && (
+                                    <div className="flex gap-2">
+                                        <input
+                                            placeholder="Tambah keunggulan (misal: Express 6 Jam Jadi)"
+                                            value={newHighlightText}
+                                            onChange={(e) => setNewHighlightText(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    const val = newHighlightText.trim();
+                                                    if (!val) return;
+                                                    setTForm((prev) => ({
+                                                        ...prev,
+                                                        landing_config: {
+                                                            ...prev.landing_config,
+                                                            highlights: [...(prev.landing_config?.highlights || []), val].slice(0, 6),
+                                                        },
+                                                    }));
+                                                    setNewHighlightText('');
+                                                }
+                                            }}
+                                            className="flex-1 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const val = newHighlightText.trim();
+                                                if (!val) return;
+                                                setTForm((prev) => ({
+                                                    ...prev,
+                                                    landing_config: {
+                                                        ...prev.landing_config,
+                                                        highlights: [...(prev.landing_config?.highlights || []), val].slice(0, 6),
+                                                    },
+                                                }));
+                                                setNewHighlightText('');
+                                            }}
+                                            className="px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 font-semibold text-xs shrink-0"
+                                        >
+                                            + Tambah
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex flex-wrap gap-4 pt-1">
+                                <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={tForm.landing_config?.show_order_calculator !== false}
+                                        onChange={(e) =>
+                                            setTForm((prev) => ({
+                                                ...prev,
+                                                landing_config: { ...prev.landing_config, show_order_calculator: e.target.checked },
+                                            }))
+                                        }
+                                        className="rounded border-slate-300 text-blue-700"
+                                    />
+                                    <span>Tampilkan Kalkulator Estimasi &amp; Pesan WA</span>
+                                </label>
+                                <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={tForm.landing_config?.show_testimonials !== false}
+                                        onChange={(e) =>
+                                            setTForm((prev) => ({
+                                                ...prev,
+                                                landing_config: { ...prev.landing_config, show_testimonials: e.target.checked },
+                                            }))
+                                        }
+                                        className="rounded border-slate-300 text-blue-700"
+                                    />
+                                    <span>Tampilkan Ulasan Pelanggan</span>
+                                </label>
                             </div>
                         </div>
                     </div>

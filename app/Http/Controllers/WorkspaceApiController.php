@@ -267,6 +267,14 @@ class WorkspaceApiController extends Controller
             'owner_pin' => ['nullable', 'digits_between:4,6'],
             'parfum_options' => ['nullable', 'array', 'max:20'],
             'parfum_options.*' => ['string', 'max:60'],
+            'landing_config' => ['nullable', 'array'],
+            'landing_config.hero_badge' => ['nullable', 'string', 'max:60'],
+            'landing_config.promo_banner' => ['nullable', 'string', 'max:160'],
+            'landing_config.layout_style' => ['nullable', 'in:modern,bold,warm'],
+            'landing_config.highlights' => ['nullable', 'array', 'max:6'],
+            'landing_config.highlights.*' => ['string', 'max:80'],
+            'landing_config.show_order_calculator' => ['nullable', 'boolean'],
+            'landing_config.show_testimonials' => ['nullable', 'boolean'],
         ]);
 
         $tenant = Tenant::findOrFail($user->tenant_id);
@@ -307,6 +315,22 @@ class WorkspaceApiController extends Controller
                 $validated['parfum_options'] ?? []
             ))));
             $updates['parfum_options_json'] = $cleanParfums !== [] ? $cleanParfums : null;
+        }
+
+        if (array_key_exists('landing_config', $validated)) {
+            $cfg = $validated['landing_config'] ?? [];
+            $cleanHighlights = array_values(array_unique(array_filter(array_map(
+                static fn ($h) => trim((string) $h),
+                $cfg['highlights'] ?? []
+            ))));
+            $updates['landing_config_json'] = [
+                'hero_badge' => trim((string) ($cfg['hero_badge'] ?? '')),
+                'promo_banner' => trim((string) ($cfg['promo_banner'] ?? '')),
+                'layout_style' => $cfg['layout_style'] ?? 'modern',
+                'highlights' => array_slice($cleanHighlights, 0, 6),
+                'show_order_calculator' => (bool) ($cfg['show_order_calculator'] ?? true),
+                'show_testimonials' => (bool) ($cfg['show_testimonials'] ?? true),
+            ];
         }
 
         $tenant->update($updates);

@@ -55,7 +55,7 @@ const DESKTOP_APPS = [
         title: 'Terima Cucian',
         desc: 'Buat nota pelanggan baru',
         icon: ShoppingCart,
-        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        iconBg: 'bg-linear-to-br from-blue-500 to-blue-700 shadow-blue-600/30 text-white border-white/25 shadow-lg',
         roles: ['owner', 'admin_branch', 'cashier'],
         size: 'max-w-6xl min-h-[76vh]',
     },
@@ -65,7 +65,7 @@ const DESKTOP_APPS = [
         title: 'Ambil & Bayar',
         desc: 'Cek posisi rak & pelunasan',
         icon: PackageCheck,
-        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        iconBg: 'bg-linear-to-br from-emerald-400 to-emerald-600 shadow-emerald-600/30 text-white border-white/25 shadow-lg',
         roles: ['owner', 'admin_branch', 'cashier'],
         badge: (s) => (s.orders || []).filter((o) => o.process_status === 'ready').length,
         size: 'max-w-6xl min-h-[76vh]',
@@ -76,7 +76,7 @@ const DESKTOP_APPS = [
         title: 'Proses Cucian',
         desc: 'Cuci, setrika & masuk rak',
         icon: Sparkles,
-        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        iconBg: 'bg-linear-to-br from-violet-500 to-purple-700 shadow-violet-600/30 text-white border-white/25 shadow-lg',
         roles: ['owner', 'admin_branch', 'cashier', 'production'],
         badge: (s) => (s.orders || []).filter((o) => !['completed', 'voided', 'ready'].includes(o.process_status)).length,
         size: 'max-w-6xl min-h-[76vh]',
@@ -87,7 +87,7 @@ const DESKTOP_APPS = [
         title: 'Antar Jemput',
         desc: 'Tugas kurir jemput & antar',
         icon: Truck,
-        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        iconBg: 'bg-linear-to-br from-orange-400 to-orange-600 shadow-orange-500/30 text-white border-white/25 shadow-lg',
         roles: ['owner', 'admin_branch', 'cashier', 'courier'],
         badge: (s) => (s.deliveries || []).filter((d) => d.status !== 'completed').length,
         size: 'max-w-6xl min-h-[76vh]',
@@ -98,7 +98,7 @@ const DESKTOP_APPS = [
         title: 'Data Pelanggan',
         desc: 'Daftar pelanggan & deposit',
         icon: Users,
-        iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        iconBg: 'bg-linear-to-br from-sky-400 to-cyan-600 shadow-sky-500/30 text-white border-white/25 shadow-lg',
         roles: ['owner', 'admin_branch', 'cashier'],
         size: 'max-w-6xl min-h-[76vh]',
     },
@@ -108,7 +108,7 @@ const DESKTOP_APPS = [
         title: 'Absen & Kalender',
         desc: 'GPS 300m, kalender & ajukan izin',
         icon: Camera,
-        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        iconBg: 'bg-linear-to-br from-teal-400 to-teal-600 shadow-teal-600/30 text-white border-white/25 shadow-lg',
         roles: ['owner', 'admin_branch', 'cashier', 'production', 'courier'],
         size: 'max-w-6xl min-h-[76vh]',
     },
@@ -118,7 +118,7 @@ const DESKTOP_APPS = [
         title: 'Biaya & Kas Laci',
         desc: 'Gas, listrik, sabun & tutup shift',
         icon: Wallet,
-        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        iconBg: 'bg-linear-to-br from-amber-400 to-amber-600 shadow-amber-500/30 text-white border-white/25 shadow-lg',
         roles: ['owner', 'admin_branch', 'cashier'],
         size: 'max-w-6xl min-h-[76vh]',
     },
@@ -128,7 +128,7 @@ const DESKTOP_APPS = [
         title: 'SDM & Karyawan',
         desc: 'Staf, persetujuan cuti, kasbon & slip gaji',
         icon: BadgeDollarSign,
-        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        iconBg: 'bg-linear-to-br from-indigo-500 to-indigo-700 shadow-indigo-600/30 text-white border-white/25 shadow-lg',
         roles: ['owner'],
         badge: (s) => (s.schedules || []).filter((sc) => sc.approval_status === 'pending').length,
         size: 'max-w-6xl min-h-[76vh]',
@@ -139,7 +139,7 @@ const DESKTOP_APPS = [
         title: 'Laporan & Mutasi',
         desc: 'Laba rugi, mutasi kas, transaksi & shift',
         icon: BarChart3,
-        iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        iconBg: 'bg-linear-to-br from-rose-400 to-rose-600 shadow-rose-500/30 text-white border-white/25 shadow-lg',
         roles: ['owner'],
         badge: (s) => (s.audit_logs || []).filter((l) => l.severity === 'critical').length,
         size: 'max-w-6xl min-h-[76vh]',
@@ -150,7 +150,7 @@ const DESKTOP_APPS = [
         title: 'Cabang, Harga & Web',
         desc: 'GPS, tarif paket, profil & landing page',
         icon: Store,
-        iconBg: 'bg-slate-100 text-slate-700 border-slate-300',
+        iconBg: 'bg-linear-to-br from-slate-500 to-slate-700 shadow-slate-600/30 text-white border-white/25 shadow-lg',
         roles: ['owner'],
         size: 'max-w-6xl min-h-[76vh]',
     },
@@ -160,7 +160,7 @@ const DESKTOP_APPS = [
         title: 'Langganan',
         desc: 'Paket Rp 100rb / Rp 500rb',
         icon: CreditCard,
-        iconBg: 'bg-slate-100 text-slate-700 border-slate-300',
+        iconBg: 'bg-linear-to-br from-fuchsia-500 to-pink-600 shadow-fuchsia-500/30 text-white border-white/25 shadow-lg',
         roles: ['owner'],
         size: 'max-w-6xl min-h-[76vh]',
     },
@@ -170,7 +170,7 @@ const DESKTOP_APPS = [
         title: 'Panel Superuser',
         desc: 'Kelola seluruh mitra UMKM',
         icon: Shield,
-        iconBg: 'bg-slate-100 text-slate-800 border-slate-300',
+        iconBg: 'bg-linear-to-br from-slate-700 to-slate-900 shadow-slate-800/30 text-white border-white/25 shadow-lg',
         roles: ['superuser'],
         size: 'max-w-6xl min-h-[76vh]',
     },
@@ -180,7 +180,7 @@ const DESKTOP_APPS = [
         title: 'Panduan Mudah',
         desc: 'Petunjuk singkat pemakaian',
         icon: BookOpen,
-        iconBg: 'bg-slate-100 text-slate-700 border-slate-300',
+        iconBg: 'bg-linear-to-br from-yellow-400 to-amber-500 shadow-amber-400/30 text-white border-white/25 shadow-lg',
         roles: ['superuser', 'owner', 'admin_branch', 'cashier', 'production', 'courier'],
         size: 'max-w-5xl min-h-[68vh]',
     },
@@ -635,7 +635,7 @@ export default function DesktopOS({ mode }) {
                                     onClick={() => userRole === 'owner' ? openWindow('reports') : openWindow('shift')}
                                     className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition min-w-0"
                                 >
-                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-linear-to-br from-indigo-500 to-indigo-700 text-white shadow-md shadow-indigo-600/30 flex items-center justify-center shrink-0">
                                         <BadgeDollarSign className="w-5 h-5" />
                                     </span>
                                     <div className="min-w-0 w-full">
@@ -648,14 +648,14 @@ export default function DesktopOS({ mode }) {
                                 <button
                                     type="button"
                                     onClick={() => openWindow('process')}
-                                    className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/70 transition min-w-0"
+                                    className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-violet-50/60 hover:bg-violet-50 border border-violet-200/70 transition min-w-0"
                                 >
-                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-linear-to-br from-violet-500 to-purple-700 text-white shadow-md shadow-violet-600/30 flex items-center justify-center shrink-0">
                                         <Sparkles className="w-5 h-5" />
                                     </span>
                                     <div className="min-w-0 w-full">
                                         <span className="text-[11px] sm:text-sm text-slate-600 block">Sedang Proses</span>
-                                        <span className="text-sm sm:text-base font-extrabold text-blue-700 tabular-nums block mt-0.5">
+                                        <span className="text-sm sm:text-base font-extrabold text-violet-700 tabular-nums block mt-0.5">
                                             {inProcessCount} Nota
                                         </span>
                                     </div>
@@ -665,7 +665,7 @@ export default function DesktopOS({ mode }) {
                                     onClick={() => openWindow('pickup_pay')}
                                     className="flex max-sm:flex-col items-start sm:items-center gap-1.5 sm:gap-3 text-left px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/70 transition min-w-0"
                                 >
-                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                                    <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-md shadow-emerald-600/30 flex items-center justify-center shrink-0">
                                         <PackageCheck className="w-5 h-5" />
                                     </span>
                                     <div className="min-w-0 w-full">
@@ -775,9 +775,9 @@ export default function DesktopOS({ mode }) {
                                                 >
                                                     <div className="flex items-start justify-between sm:w-full gap-2 shrink-0">
                                                         <div
-                                                            className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border flex items-center justify-center transition group-hover:scale-105 ${app.iconBg}`}
+                                                            className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border flex items-center justify-center transition duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 group-active:scale-90 ${app.iconBg}`}
                                                         >
-                                                            <Icon className="w-7 h-7 sm:w-9 sm:h-9" strokeWidth={1.8} />
+                                                            <Icon className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-sm" strokeWidth={2} />
                                                             {badgeCount > 0 && (
                                                                 <span
                                                                     className={`sm:hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full text-white font-bold text-[11px] flex items-center justify-center tabular-nums ring-2 ring-white ${

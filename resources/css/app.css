@@ -138,6 +138,36 @@
     }
 }
 
+/*
+ * Tombol terasa "hidup" di seluruh ruang kerja: kilap tipis di tombol berwarna solid dan efek ditekan saat di-tap.
+ * Pakai properti `scale` (bukan transform) agar tidak bentrok dengan utility translate Tailwind; di layer base supaya
+ * utility scale milik komponen tetap menang.
+ */
+@layer base {
+    #laundry-desktop-root button:not(:disabled),
+    #laundry-desktop-root a[class*='rounded'] {
+        transition-property: color, background-color, border-color, box-shadow, scale, translate;
+        transition-duration: 150ms;
+    }
+
+    #laundry-desktop-root button:not(:disabled):active,
+    #laundry-desktop-root a[class*='rounded']:active {
+        scale: 0.96;
+    }
+}
+
+@layer utilities {
+    :where(#laundry-desktop-root) button:is(.bg-blue-700, .bg-blue-600, .bg-emerald-600, .bg-red-600, .bg-rose-600, .bg-amber-500, .bg-slate-900, .bg-violet-600, .bg-indigo-600) {
+        background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 65%);
+    }
+
+    :where(#laundry-desktop-root) button:is(.bg-blue-700, .bg-blue-600):not(:disabled):hover {
+        box-shadow:
+            0 1px 2px rgb(15 23 42 / 0.12),
+            0 8px 18px -6px rgb(29 78 216 / 0.55);
+    }
+}
+
 @layer components {
     .hero-scene {
         perspective: 1500px;

@@ -244,6 +244,7 @@ export default function DesktopOS({ mode }) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [pullDist, setPullDist] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
+    const [noticeDismissed, setNoticeDismissed] = useState(false);
     const pullStartYRef = useRef(null);
 
     const notify = (msg, type = 'success') => {
@@ -723,65 +724,59 @@ export default function DesktopOS({ mode }) {
                         )}
                     </div>
 
-                    {/* Bar Peringatan Operasional: Overdue, Komplain Baju Hilang & Pengajuan Izin Menunggu ACC */}
+                    {/* Strip Peringatan Operasional: 1 baris pill ringkas di HP agar tidak menumpuk & mendorong menu ke bawah */}
                     {userRole !== 'superuser' && (overdueCount > 0 || openComplaintsCount > 0 || (userRole === 'owner' && pendingLeaveCount > 0)) && (
-                        <div className="flex flex-wrap items-center gap-2.5 px-1 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:px-0">
+                        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:px-1">
                             {overdueCount > 0 && (
                                 <button
                                     type="button"
                                     onClick={() => openWindow('process', 'overdue')}
-                                    className="px-4 py-2.5 sm:py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs sm:text-sm flex items-center gap-2.5 shadow-2xs transition text-left"
+                                    className="shrink-0 px-3.5 py-2 rounded-full sm:rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-2xs transition"
                                 >
-                                    <Clock className="w-4 h-4 shrink-0" />
-                                    <span className="flex-1">{overdueCount} Cucian Terlambat (Overdue), Cek Sekarang</span>
-                                    <ChevronRight className="w-4 h-4 sm:hidden shrink-0 opacity-80" />
+                                    <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                                    <span className="sm:hidden">{overdueCount} Telat</span>
+                                    <span className="hidden sm:inline">{overdueCount} Cucian Terlambat (Overdue), Cek Sekarang</span>
                                 </button>
                             )}
                             {openComplaintsCount > 0 && userRole !== 'courier' && userRole !== 'production' && (
                                 <button
                                     type="button"
                                     onClick={() => openWindow('pickup_pay', 'complaints')}
-                                    className="px-4 py-2.5 sm:py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-semibold text-xs sm:text-sm flex items-center gap-2.5 shadow-2xs transition text-left"
+                                    className="shrink-0 px-3.5 py-2 rounded-full sm:rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-2xs transition"
                                 >
-                                    <MessageSquareWarning className="w-4 h-4 text-rose-600 shrink-0" />
-                                    <span className="flex-1">{openComplaintsCount} Komplain atau Baju Hilang Aktif, Tindak Lanjuti</span>
-                                    <ChevronRight className="w-4 h-4 text-rose-400 sm:hidden shrink-0" />
+                                    <MessageSquareWarning className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 shrink-0" />
+                                    <span className="sm:hidden">{openComplaintsCount} Komplain</span>
+                                    <span className="hidden sm:inline">{openComplaintsCount} Komplain atau Baju Hilang Aktif, Tindak Lanjuti</span>
                                 </button>
                             )}
                             {userRole === 'owner' && pendingLeaveCount > 0 && (
                                 <button
                                     type="button"
                                     onClick={() => openWindow('payroll', 'overview')}
-                                    className="px-4 py-2.5 sm:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-xs sm:text-sm flex items-center gap-2.5 shadow-2xs transition text-left"
+                                    className="shrink-0 px-3.5 py-2 rounded-full sm:rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-2xs transition"
                                 >
-                                    <Users className="w-4 h-4 text-amber-600 shrink-0" />
-                                    <span className="flex-1">{pendingLeaveCount} Pengajuan Izin / Cuti Menunggu ACC</span>
-                                    <ChevronRight className="w-4 h-4 text-amber-500 sm:hidden shrink-0" />
+                                    <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
+                                    <span className="sm:hidden">{pendingLeaveCount} Izin ACC</span>
+                                    <span className="hidden sm:inline">{pendingLeaveCount} Pengajuan Izin / Cuti Menunggu ACC</span>
                                 </button>
                             )}
                         </div>
                     )}
 
-                    {subscriptionNotice && (
-                        <div
-                            className={`rounded-2xl border px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs ${
-                                subscriptionNotice.urgent ? 'bg-red-50 border-red-300 text-red-900' : 'bg-amber-50 border-amber-300 text-amber-900'
-                            }`}
-                        >
-                            <div className="flex items-start gap-3">
-                                <CreditCard className={`w-5 h-5 mt-0.5 shrink-0 ${subscriptionNotice.urgent ? 'text-red-600' : 'text-amber-600'}`} />
-                                <div>
+                    {subscriptionNotice && subscriptionNotice.urgent && (
+                        <div className="rounded-2xl border border-red-300 bg-red-50 text-red-900 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                <CreditCard className="w-5 h-5 mt-0.5 shrink-0 text-red-600" />
+                                <div className="min-w-0">
                                     <div className="font-semibold text-sm sm:text-base">{subscriptionNotice.title}</div>
-                                    <div className="text-sm opacity-90">{subscriptionNotice.text}</div>
+                                    <div className="text-xs sm:text-sm opacity-90">{subscriptionNotice.text}</div>
                                 </div>
                             </div>
                             {subscriptionNotice.cta && (
                                 <button
                                     type="button"
                                     onClick={() => openWindow('billing')}
-                                    className={`px-4 py-2.5 rounded-xl font-semibold text-sm text-white transition ${
-                                        subscriptionNotice.urgent ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-700 hover:bg-blue-800'
-                                    }`}
+                                    className="max-sm:w-full px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm text-white bg-red-600 hover:bg-red-700 transition"
                                 >
                                     {subscriptionNotice.cta}
                                 </button>
@@ -874,6 +869,37 @@ export default function DesktopOS({ mode }) {
                                 </section>
                             );
                         })}
+
+                        {subscriptionNotice && !subscriptionNotice.urgent && !noticeDismissed && (
+                            <div className="rounded-2xl border border-amber-200 bg-amber-50/90 text-amber-900 px-4 py-3 flex items-center justify-between gap-3 shadow-2xs">
+                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <CreditCard className="w-4 h-4 shrink-0 text-amber-600" />
+                                    <div className="min-w-0">
+                                        <div className="font-semibold text-xs sm:text-sm truncate">{subscriptionNotice.title}</div>
+                                        <div className="hidden sm:block text-xs opacity-90">{subscriptionNotice.text}</div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    {subscriptionNotice.cta && (
+                                        <button
+                                            type="button"
+                                            onClick={() => openWindow('billing')}
+                                            className="px-3 py-1.5 rounded-lg font-semibold text-xs text-white bg-blue-700 hover:bg-blue-800 transition"
+                                        >
+                                            {subscriptionNotice.cta}
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setNoticeDismissed(true)}
+                                        aria-label="Tutup pengingat"
+                                        className="p-1.5 rounded-lg text-amber-700/70 hover:bg-amber-100"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </main>

@@ -152,8 +152,9 @@ class Tenant extends Model
             is_array($raw['highlights'] ?? null) ? $raw['highlights'] : []
         )));
 
-        $layout = in_array($raw['layout_style'] ?? 'modern', ['modern', 'bold', 'warm'], true)
-            ? $raw['layout_style']
+        $layoutCandidate = (string) ($raw['layout_style'] ?? 'modern');
+        $layout = in_array($layoutCandidate, ['modern', 'bold', 'warm'], true)
+            ? $layoutCandidate
             : 'modern';
 
         return [

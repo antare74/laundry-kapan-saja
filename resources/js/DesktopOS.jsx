@@ -31,6 +31,7 @@ import {
     LayoutGrid,
     ChevronRight,
     ChevronDown,
+    RefreshCw,
 } from 'lucide-react';
 import { createDataService, formatRp, getDueInfo } from './services/dataAdapter';
 import ReceiptAndWaModal from './components/ReceiptAndWaModal';
@@ -241,6 +242,9 @@ export default function DesktopOS({ mode }) {
     const [receiptOrder, setReceiptOrder] = useState(null);
     const [clock, setClock] = useState(() => new Date());
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [pullDist, setPullDist] = useState(0);
+    const [refreshing, setRefreshing] = useState(false);
+    const pullStartYRef = useRef(null);
 
     const notify = (msg, type = 'success') => {
         setToast({ msg, type });
@@ -465,6 +469,64 @@ export default function DesktopOS({ mode }) {
         }
     };
 
+    const pullHandlers = {
+        onTouchStart: (e) => {
+            if (refreshing || window.innerWidth >= 640) return;
+            if (e.currentTarget.scrollTop <= 0) {
+                pullStartYRef.current = e.touches[0].clientY;
+            } else {
+                pullStartYRef.current = null;
+            }
+        },
+        onTouchMove: (e) => {
+            if (pullStartYRef.current === null || refreshing) return;
+            if (e.currentTarget.scrollTop > 0) {
+                pullStartYRef.current = null;
+                setPullDist(0);
+                return;
+            }
+            const dy = e.touches[0].clientY - pullStartYRef.current;
+            if (dy > 0) {
+                setPullDist(Math.min(80, dy * 0.45));
+            } else {
+                setPullDist(0);
+            }
+        },
+        onTouchEnd: async () => {
+            if (pullStartYRef.current === null) return;
+            pullStartYRef.current = null;
+            if (pullDist >= 52 && !refreshing) {
+                setRefreshing(true);
+                setPullDist(48);
+                await loadWorkspace(state?.active_branch_id);
+                setRefreshing(false);
+                setPullDist(0);
+                notify('Data berhasil disegarkan');
+            } else {
+                setPullDist(0);
+            }
+        },
+    };
+
+    const renderPullIndicator = () => {
+        if (pullDist <= 6 && !refreshing) return null;
+        const ready = pullDist >= 52 || refreshing;
+        return (
+            <div
+                className="sm:hidden flex items-center justify-center overflow-hidden transition-[height] duration-150 shrink-0"
+                style={{ height: `${Math.max(36, pullDist)}px` }}
+            >
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-xs font-semibold text-slate-700">
+                    <RefreshCw
+                        className={`w-3.5 h-3.5 text-blue-700 ${refreshing ? 'animate-spin' : ''}`}
+                        style={!refreshing ? { transform: `rotate(${Math.round(pullDist * 4)}deg)` } : undefined}
+                    />
+                    <span>{refreshing ? 'Menyegarkan...' : ready ? 'Lepas untuk segarkan' : 'Tarik untuk segarkan'}</span>
+                </div>
+            </div>
+        );
+    };
+
     return (
         <div className="h-dvh w-screen relative overflow-hidden flex flex-col bg-[#E8EEF5] max-sm:bg-[#F1F5F9] text-slate-900 print:bg-white print:h-auto print:overflow-visible">
             {/* APP BAR HP: gaya header aplikasi mobile */}
@@ -506,7 +568,11 @@ export default function DesktopOS({ mode }) {
             </header>
 
             {/* AREA DESKTOP UTAMA: Mengisi layar secara penuh & lega tanpa space kosong besar */}
-            <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col print:hidden">
+            <main
+                {...pullHandlers}
+                className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col print:hidden"
+            >
+                {!activeWindowObj && renderPullIndicator()}
                 <div className="w-full max-w-7xl mx-auto flex flex-col gap-5">
                     {!isDemo && state.impersonation?.active && (
                         <div className="bg-amber-500 text-slate-950 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm border border-amber-600">
@@ -881,7 +947,11 @@ export default function DesktopOS({ mode }) {
                         </div>
 
                         {/* Body Jendela */}
-                        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 bg-white select-text text-sm sm:text-[15px] lg:text-base text-slate-800">
+                        <div
+                            {...pullHandlers}
+                            className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 bg-white select-text text-sm sm:text-[15px] lg:text-base text-slate-800"
+                        >
+                            {renderPullIndicator()}
                             {renderWindowBody(activeWindowObj.key)}
                         </div>
 

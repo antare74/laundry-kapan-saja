@@ -401,7 +401,7 @@ export default function DesktopOS({ mode }) {
     const subscriptionNotice = getSubscriptionNotice(state.tenant, userRole);
 
     return (
-        <div className="h-screen w-screen relative overflow-hidden flex flex-col bg-[#E8EEF5] text-slate-900 print:bg-white print:h-auto print:overflow-visible">
+        <div className="h-dvh w-screen relative overflow-hidden flex flex-col bg-[#E8EEF5] text-slate-900 print:bg-white print:h-auto print:overflow-visible">
             {/* AREA DESKTOP UTAMA: Mengisi layar secara penuh & lega tanpa space kosong besar */}
             <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col print:hidden">
                 <div className="w-full max-w-7xl mx-auto flex flex-col gap-5">
@@ -719,11 +719,11 @@ export default function DesktopOS({ mode }) {
                 </div>
             </main>
 
-            {/* JENDELA MODAL WINDOWS 11 (Full-screen di HP, Lega & Stabil di Desktop) */}
+            {/* JENDELA MODAL WINDOWS 11 (Full-screen sampai bawah di HP menutupi taskbar, Lega & Stabil di Desktop) */}
             {activeWindowObj && activeMeta && (
                 <div
                     onClick={() => closeWindow(activeWindowObj.key)}
-                    className="fixed inset-0 bottom-15 z-40 bg-slate-900/35 flex items-center justify-center p-0 sm:p-4 lg:p-6 print:hidden"
+                    className="fixed inset-0 sm:bottom-15 z-[60] sm:z-40 bg-slate-900/35 flex items-center justify-center p-0 sm:p-4 lg:p-6 print:hidden"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}

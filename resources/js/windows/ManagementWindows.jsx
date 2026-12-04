@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     Camera,
     Lock,
@@ -2185,8 +2186,9 @@ export function PayrollHrWindow({ state, service, notify, reload, initialTab }) 
             {slipPayroll && (() => {
                 const st = slipPayroll.user || allStaff.find((s) => Number(s.id) === Number(slipPayroll.user_id));
                 const commTotal = Number(slipPayroll.production_commission_total || 0) + Number(slipPayroll.courier_commission_total || 0);
-                return (
-                    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-0 sm:p-4 print:static print:bg-white print:p-0">
+                // Portal ke body: kalau dirender di dalam jendela, taskbar bawah menutupi bagian bawah popup.
+                return createPortal(
+                    <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-0 sm:p-4 print:static print:bg-white print:p-0">
                         <div className="bg-white rounded-none sm:rounded-2xl max-w-lg w-full h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto border-0 sm:border border-slate-200 shadow-2xl p-4 sm:p-6 space-y-4 print:h-auto print:max-h-none print:overflow-visible print:shadow-none print:border-slate-300 print:max-w-none">
                             <div className="flex items-start justify-between border-b border-slate-200 pb-3">
                                 <div>
@@ -2242,7 +2244,8 @@ export function PayrollHrWindow({ state, service, notify, reload, initialTab }) 
                                 </button>
                             </div>
                         </div>
-                    </div>
+                    </div>,
+                    document.body,
                 );
             })()}
         </div>

@@ -155,12 +155,15 @@ class PublicController extends Controller
     /**
      * Gambar QRIS toko untuk dipindai pelanggan (publik: memang ditempel di kasir & nota).
      */
-    public function branchQris(int $branchId)
+    public function branchQris(int $branchId, string $key)
     {
         $branch = Branch::withoutGlobalScopes()->findOrFail($branchId);
-        abort_unless($branch->qris_static_path && Storage::exists($branch->qris_static_path), 404);
+        abort_unless($branch->qris_static_path && hash_equals($branch->qrisAccessKey(), $key) && Storage::exists($branch->qris_static_path), 404);
 
-        return Storage::response($branch->qris_static_path, null, ['Cache-Control' => 'public, max-age=86400']);
+        return Storage::response($branch->qris_static_path, null, [
+            'Cache-Control' => 'public, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**

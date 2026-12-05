@@ -29,13 +29,19 @@ class Branch extends Model
 
     /**
      * Gambar QRIS statis milik toko (uang langsung masuk ke rekening pemilik, bukan platform).
-     * ?v= berganti tiap QRIS diganti agar cache browser tidak menampilkan QRIS lama.
+     * Kunci di URL berganti tiap QRIS diganti (cache browser tidak menampilkan QRIS lama)
+     * dan tidak bisa ditebak, jadi QRIS cabang lain tidak bisa dipanen dengan menebak ID.
      */
     protected function qrisUrl(): Attribute
     {
         return Attribute::get(fn (): ?string => $this->qris_static_path
-            ? route('branch.qris', ['branchId' => $this->id, 'v' => substr(md5($this->qris_static_path), 0, 8)])
+            ? route('branch.qris', ['branchId' => $this->id, 'key' => $this->qrisAccessKey()])
             : null);
+    }
+
+    public function qrisAccessKey(): string
+    {
+        return substr(hash_hmac('sha256', 'qris:'.$this->id.':'.$this->qris_static_path, (string) config('app.key')), 0, 20);
     }
 
     public function hasStorePaymentInfo(): bool

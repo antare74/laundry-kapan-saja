@@ -56,14 +56,14 @@
             @csrf
             <div>
                 <label class="block text-sm font-semibold text-slate-700 mb-1.5">Alamat Email</label>
-                <input type="email" name="email" value="{{ old('email', 'owner@berkahlaundry.id') }}" required class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
+                <input type="email" name="email" value="{{ old('email') }}" required autocomplete="email" autofocus class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1.5">
                     <label class="block text-sm font-semibold text-slate-700">Kata Sandi</label>
                     <a href="{{ route('password.request') }}" class="text-xs text-blue-700 font-semibold hover:underline">Lupa kata sandi?</a>
                 </div>
-                <input type="password" name="password" value="password" required class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
+                <input type="password" name="password" required autocomplete="current-password" class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
             </div>
             <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-base transition">
                 Masuk ke Aplikasi

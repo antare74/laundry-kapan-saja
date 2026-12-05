@@ -58,7 +58,11 @@ class StorePaymentTest extends TestCase
         ])->assertOk()->assertJsonPath('branch.bank_account_number', '123 456 7890')->json('branch.qris_url');
 
         $this->assertNotNull($qrisUrl);
-        $this->get($qrisUrl)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get($qrisUrl)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // Tanpa kunci yang benar, QRIS cabang tidak bisa dipanen dengan menebak ID.
+        $this->get("/qris/{$this->branch->id}/".str_repeat('0', 20))->assertNotFound();
+        $this->get("/qris/{$this->branch->id}")->assertNotFound();
 
         $unpaid = Order::withoutGlobalScopes()->where('branch_id', $this->branch->id)->where('payment_status', 'unpaid')->where('process_status', '!=', 'voided')->firstOrFail();
         $this->get("/nota/{$unpaid->public_tracking_token}")->assertOk()

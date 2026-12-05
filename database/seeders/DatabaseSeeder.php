@@ -30,6 +30,13 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Akun demo berpassword "password" tidak boleh masuk database produksi (termasuk superuser).
+        if (app()->environment('production')) {
+            $this->command?->error('DatabaseSeeder berisi akun demo berpassword lemah; tidak dijalankan di production.');
+
+            return;
+        }
+
         // Data demo jangan sampai memicu WA sungguhan ke nomor dummy.
         config(['services.fonnte.token' => null]);
 

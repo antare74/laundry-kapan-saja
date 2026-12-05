@@ -865,6 +865,7 @@ export function PosWindow({ state, service, isDemo, notify, reload, onOpenReceip
                             <option value="deposit_rp">Potong Saldo Member</option>
                         </select>
                     )}
+                    {paymentStatus === 'paid' && <StorePaymentInfo branch={activeBranch} method={paymentMethod} amount={grandTotal} />}
 
                     <button
                         type="submit"
@@ -1101,12 +1102,57 @@ function OrderEditForm({ order, state, service, notify, reload, onClose }) {
     );
 }
 
+/**
+ * QRIS / rekening milik toko yang ditunjukkan kasir ke pelanggan. Uang masuk langsung ke pemilik,
+ * jadi kasir tetap menandai lunas sendiri setelah dana terlihat masuk.
+ */
+function StorePaymentInfo({ branch, method, amount = 0, className = '' }) {
+    if (method !== 'qris_toko' && method !== 'transfer') return null;
+
+    const isQris = method === 'qris_toko';
+    const ready = isQris ? Boolean(branch?.qris_url) : Boolean(branch?.bank_account_number);
+    if (!ready) {
+        return (
+            <div className={`rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs sm:text-sm text-amber-900 ${className}`}>
+                {isQris ? 'QRIS toko belum diupload.' : 'Rekening bank toko belum diisi.'} Owner bisa mengaturnya di menu <strong>Cabang, Harga &amp; Web</strong> (edit cabang).
+            </div>
+        );
+    }
+
+    return (
+        <div className={`rounded-xl border border-blue-200 bg-blue-50/60 p-3 flex items-center gap-3 ${className}`}>
+            {isQris ? (
+                <img src={branch.qris_url} alt="QRIS toko" className="w-28 h-28 sm:w-32 sm:h-32 rounded-lg bg-white border border-slate-200 p-1 object-contain shrink-0" />
+            ) : (
+                <div className="min-w-0 rounded-lg bg-white border border-slate-200 px-3 py-2">
+                    <div className="text-[11px] font-semibold text-slate-500 uppercase">{branch.bank_name || 'Rekening'}</div>
+                    <div className="font-mono text-base sm:text-lg font-bold text-slate-900 tracking-wide">{branch.bank_account_number}</div>
+                    {branch.bank_account_holder && <div className="text-xs text-slate-600 truncate">a.n. {branch.bank_account_holder}</div>}
+                </div>
+            )}
+            <div className="min-w-0 text-xs sm:text-sm text-slate-700 space-y-1">
+                <div className="font-bold text-slate-900">{isQris ? 'Minta pelanggan scan QRIS ini' : 'Minta pelanggan transfer ke rekening ini'}</div>
+                {Number(amount) > 0 && (
+                    <div>
+                        Nominal: <strong className="text-blue-700">{formatRp(amount)}</strong>
+                    </div>
+                )}
+                <div className="text-slate-500">Tandai lunas setelah dana terlihat masuk di HP/rekening toko.</div>
+            </div>
+        </div>
+    );
+}
+
 function readyWaText(order, tenant) {
     return [
         `Halo Kak *${order.customer?.name || 'Pelanggan'}* 👋`,
         `Cucian nota *${order.invoice_code}* di *${tenant?.name || 'laundry kami'}* sudah *SELESAI* dan siap diambil${order.branch?.name ? ` di ${order.branch.name}` : ''}.`,
         `💰 Total: ${formatRp(order.total_amount)} (${order.payment_status === 'paid' ? 'LUNAS' : order.payment_status === 'b2b_billed' ? 'TAGIHAN BULANAN' : 'BELUM BAYAR'})`,
-        order.tracking_url ? `🧾 Nota digital: ${order.tracking_url}` : null,
+        order.tracking_url
+            ? order.payment_status === 'unpaid' && (order.branch?.qris_url || order.branch?.bank_account_number)
+                ? `💳 Bayar QRIS/transfer & nota digital: ${order.tracking_url}`
+                : `🧾 Nota digital: ${order.tracking_url}`
+            : null,
         'Terima kasih 🙏',
     ]
         .filter(Boolean)
@@ -1423,6 +1469,7 @@ export function PickupPayWindow({ state, service, isDemo, notify, reload, onOpen
                             <option value="deposit_rp">Bayar: Saldo Member</option>
                         </select>
                     </div>
+                    <StorePaymentInfo branch={(state.branches || []).find((b) => Number(b.id) === Number(state.active_branch_id))} method={payMethod} />
 
                     {scannerOpen && (
                         <div className="fixed inset-0 z-[90] bg-slate-950/80 flex items-center justify-center p-4">
@@ -2991,6 +3038,12 @@ export function CustomersWindow({ state, service, notify, reload }) {
                                     <button type="button" onClick={() => setTopupFor(null)} className="px-3 py-2 rounded-lg text-slate-600 font-medium">
                                         Batal
                                     </button>
+                                    <StorePaymentInfo
+                                        branch={(state.branches || []).find((b) => Number(b.id) === Number(state.active_branch_id))}
+                                        method={topupForm.payment_method}
+                                        amount={topupForm.amount_rp}
+                                        className="basis-full"
+                                    />
                                 </form>
                             )}
                             {historyFor?.id === c.id && <DepositHistoryList rows={historyRows} />}

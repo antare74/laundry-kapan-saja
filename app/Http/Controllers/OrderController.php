@@ -56,7 +56,7 @@ class OrderController extends Controller
         ]);
 
         $branch = Branch::where('id', $validated['branch_id'])->firstOrFail();
-        $checkinPhoto = $this->decodeCheckinPhoto($validated['checkin_photo'] ?? null);
+        $checkinPhoto = $this->decodeImageDataUrl($validated['checkin_photo'] ?? null, 'Foto cucian tidak valid. Ambil ulang fotonya.');
 
         $order = DB::transaction(function () use ($validated, $user, $tenant, $branch, $checkinPhoto) {
             if (! empty($validated['customer_id'])) {
@@ -352,30 +352,6 @@ class OrderController extends Controller
             'max_hours' => $maxHours,
             'delivery_fee' => $deliveryFee,
         ];
-    }
-
-    /**
-     * Isi data URL dari browser tidak dipercaya: hanya gambar webp/jpeg/png asli yang diterima.
-     *
-     * @return array{bytes: string, extension: string}|null
-     */
-    private function decodeCheckinPhoto(?string $dataUrl): ?array
-    {
-        if (! $dataUrl) {
-            return null;
-        }
-
-        $bytes = base64_decode((string) Str::after($dataUrl, ','), true);
-        $extension = $bytes === false ? null : match ((new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes)) {
-            'image/webp' => 'webp',
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            default => null,
-        };
-
-        abort_unless($extension, 422, 'Foto cucian tidak valid. Ambil ulang fotonya.');
-
-        return ['bytes' => $bytes, 'extension' => $extension];
     }
 
     public function advanceOrderStage(Request $request, Order $order)

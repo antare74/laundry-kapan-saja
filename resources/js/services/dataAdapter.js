@@ -212,13 +212,13 @@ export function getDueInfo(order) {
  * Kompresi Foto Cucian / Absen di Sisi Browser -> WebP < 50 KB
  * Agar RAM Shared Hosting 0% terbebani dan tagihan AWS S3 super irit!
  */
-export async function compressImageToWebP(file) {
+/** maxDim & quality bisa dinaikkan untuk gambar yang harus tetap tajam (mis. QRIS agar tetap terbaca scanner). */
+export async function compressImageToWebP(file, { maxDim = 780, quality = 0.7 } = {}) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
             const img = new Image();
             img.onload = () => {
-                const maxDim = 780;
                 let { width, height } = img;
                 if (width > maxDim || height > maxDim) {
                     const scale = Math.min(maxDim / width, maxDim / height);
@@ -238,11 +238,11 @@ export async function compressImageToWebP(file) {
                             sizeKb: Math.max(1, Math.round(blob.size / 1024)),
                             previewUrl: URL.createObjectURL(blob),
                             // Dikirim bersama nota; server memeriksa ulang isinya.
-                            dataUrl: canvas.toDataURL('image/webp', 0.7),
+                            dataUrl: canvas.toDataURL('image/webp', quality),
                         });
                     },
                     'image/webp',
-                    0.7
+                    quality
                 );
             };
             img.onerror = reject;

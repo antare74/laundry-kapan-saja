@@ -478,6 +478,22 @@ async function priceDemoItems(rows, branch, orderType) {
     return { items, subtotal, totalWeightKg, maxHours, deliveryFee };
 }
 
+/** Rekening & QRIS toko di Mode Demo: field yang tidak dikirim dibiarkan, QRIS disimpan sebagai data URL. */
+function demoStorePaymentFields(payload, current = {}) {
+    const fields = {};
+    for (const key of ['bank_name', 'bank_account_number', 'bank_account_holder']) {
+        if (payload[key] !== undefined) {
+            fields[key] = String(payload[key] || '').trim() || null;
+        }
+    }
+    if (payload.qris_image) {
+        fields.qris_url = payload.qris_image;
+    } else if (payload.remove_qris) {
+        fields.qris_url = null;
+    }
+    return { ...current, ...fields };
+}
+
 export const demoSandboxService = {
     async switchDemoRole(role) {
         await ensureSeeded();
@@ -944,6 +960,7 @@ export const demoSandboxService = {
             receipt_footer_terms: payload.receipt_footer_terms || 'Klaim maks 1x24 jam disertai nota. Ganti rugi maks 10x biaya cuci.',
             is_main: false,
             is_active: true,
+            ...demoStorePaymentFields(payload),
         });
 
         return { message: 'Cabang baru berhasil ditambahkan di Mode Demo!', branch: await db.branches.get(id) };
@@ -965,6 +982,7 @@ export const demoSandboxService = {
             detergent_ml_per_kg: Number(payload.detergent_ml_per_kg ?? branch.detergent_ml_per_kg ?? 35),
             receipt_footer_terms: payload.receipt_footer_terms ?? branch.receipt_footer_terms,
             is_active: payload.is_active !== undefined ? Boolean(payload.is_active) : branch.is_active !== false,
+            ...demoStorePaymentFields(payload),
         });
         return { message: `Cabang ${payload.name} berhasil diperbarui!`, branch: await db.branches.get(branch.id) };
     },

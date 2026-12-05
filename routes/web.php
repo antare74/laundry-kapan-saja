@@ -22,6 +22,7 @@ Route::get('/', [PublicController::class, 'landing'])->name('landing');
 Route::get('/demo', [PublicController::class, 'demo'])->name('demo');
 Route::get('/l/{slug}', [PublicController::class, 'tenantLanding'])->name('tenant.landing');
 Route::get('/nota/{token}', [PublicController::class, 'publicTracking'])->name('public.receipt');
+Route::get('/qris/{branchId}', [PublicController::class, 'branchQris'])->whereNumber('branchId')->name('branch.qris');
 Route::post('/nota/{token}/feedback', [PublicController::class, 'submitPublicFeedback'])
     ->middleware('throttle:10,1')
     ->name('public.receipt.feedback');

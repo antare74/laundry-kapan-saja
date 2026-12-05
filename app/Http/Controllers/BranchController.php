@@ -8,6 +8,8 @@ use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class BranchController extends Controller
 {
@@ -38,6 +40,11 @@ class BranchController extends Controller
             'delivery_fee_flat' => ['nullable', 'integer', 'min:0'],
             'detergent_ml_per_kg' => ['nullable', 'integer', 'min:1', 'max:500'],
             'receipt_footer_terms' => ['nullable', 'string', 'max:500'],
+            'bank_name' => ['nullable', 'string', 'max:60'],
+            'bank_account_number' => ['nullable', 'string', 'max:40', 'regex:/^[0-9 .-]+$/'],
+            'bank_account_holder' => ['nullable', 'string', 'max:100'],
+            'qris_image' => ['nullable', 'string', 'max:4000000'],
+            'remove_qris' => ['nullable', 'boolean'],
         ]);
 
         $branch = Branch::create([
@@ -54,6 +61,7 @@ class BranchController extends Controller
             'is_main' => false,
             'is_active' => true,
         ]);
+        $this->applyStorePaymentSettings($branch, $validated);
 
         return response()->json([
             'message' => 'Cabang baru berhasil ditambahkan!',
@@ -75,6 +83,11 @@ class BranchController extends Controller
             'delivery_fee_flat' => ['nullable', 'integer', 'min:0'],
             'detergent_ml_per_kg' => ['nullable', 'integer', 'min:1', 'max:500'],
             'receipt_footer_terms' => ['nullable', 'string', 'max:500'],
+            'bank_name' => ['nullable', 'string', 'max:60'],
+            'bank_account_number' => ['nullable', 'string', 'max:40', 'regex:/^[0-9 .-]+$/'],
+            'bank_account_holder' => ['nullable', 'string', 'max:100'],
+            'qris_image' => ['nullable', 'string', 'max:4000000'],
+            'remove_qris' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -93,11 +106,47 @@ class BranchController extends Controller
             'receipt_footer_terms' => $validated['receipt_footer_terms'] ?? $branch->receipt_footer_terms,
             'is_active' => array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : $branch->is_active,
         ]);
+        $this->applyStorePaymentSettings($branch, $validated);
 
         return response()->json([
             'message' => "Cabang {$branch->name} berhasil diperbarui!",
             'branch' => $branch->fresh(),
         ]);
+    }
+
+    /**
+     * Rekening & QRIS statis milik toko: pelanggan bayar langsung ke pemilik, kasir yang menandai lunas.
+     * Field yang tidak dikirim dibiarkan (mis. toggle aktif/nonaktif cabang tidak menghapus rekening).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function applyStorePaymentSettings(Branch $branch, array $validated): void
+    {
+        $updates = [];
+        foreach (['bank_name', 'bank_account_number', 'bank_account_holder'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $value = trim((string) ($validated[$field] ?? ''));
+                $updates[$field] = $value !== '' ? $value : null;
+            }
+        }
+
+        $qris = $this->decodeImageDataUrl($validated['qris_image'] ?? null, 'Gambar QRIS tidak valid. Upload file PNG/JPG/WEBP.');
+        if ($qris || ! empty($validated['remove_qris'])) {
+            if ($branch->qris_static_path) {
+                Storage::delete($branch->qris_static_path);
+            }
+            $updates['qris_static_path'] = null;
+
+            if ($qris) {
+                $path = "qris/tenant-{$branch->tenant_id}/branch-{$branch->id}-".Str::random(8).".{$qris['extension']}";
+                Storage::put($path, $qris['bytes']);
+                $updates['qris_static_path'] = $path;
+            }
+        }
+
+        if ($updates !== []) {
+            $branch->update($updates);
+        }
     }
 
     public function deleteBranch(Request $request, Branch $branch)

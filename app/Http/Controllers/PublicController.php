@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\ServicePackage;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class PublicController extends Controller
 {
@@ -149,6 +150,17 @@ class PublicController extends Controller
             'order' => $order,
             'tenant' => $tenant,
         ]);
+    }
+
+    /**
+     * Gambar QRIS toko untuk dipindai pelanggan (publik: memang ditempel di kasir & nota).
+     */
+    public function branchQris(int $branchId)
+    {
+        $branch = Branch::withoutGlobalScopes()->findOrFail($branchId);
+        abort_unless($branch->qris_static_path && Storage::exists($branch->qris_static_path), 404);
+
+        return Storage::response($branch->qris_static_path, null, ['Cache-Control' => 'public, max-age=86400']);
     }
 
     /**

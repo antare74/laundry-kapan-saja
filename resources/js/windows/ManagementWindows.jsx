@@ -26,8 +26,9 @@ import {
     Globe,
     Copy,
     ExternalLink,
+    CreditCard,
 } from 'lucide-react';
-import { formatPieces, formatRp, localDateStr } from '../services/dataAdapter';
+import { compressImageToWebP, formatPieces, formatRp, localDateStr } from '../services/dataAdapter';
 import { GojekPinPicker } from '../components/GojekStyleMap';
 
 const ID_WEEKDAYS_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -2294,6 +2295,12 @@ function makeEmptyBranchForm() {
         delivery_fee_flat: 10000,
         detergent_ml_per_kg: 35,
         receipt_footer_terms: 'Klaim maks 1x24 jam sejak diambil disertai nota. Ganti rugi maks 10x tarif cuci item terkait.',
+        bank_name: '',
+        bank_account_number: '',
+        bank_account_holder: '',
+        qris_image: null,
+        qris_preview: null,
+        remove_qris: false,
     };
 }
 
@@ -2391,8 +2398,10 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
     const handleSaveBranch = async (e) => {
         e.preventDefault();
         try {
+            const { qris_preview: _preview, qris_image: qrisImage, ...rest } = bForm;
             const payload = {
-                ...bForm,
+                ...rest,
+                ...(qrisImage ? { qris_image: qrisImage } : {}),
                 free_delivery_min_kg: Number(bForm.free_delivery_min_kg || 0),
                 delivery_fee_flat: Number(bForm.delivery_fee_flat || 0),
                 detergent_ml_per_kg: Number(bForm.detergent_ml_per_kg || 35),
@@ -2424,6 +2433,12 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
             delivery_fee_flat: Number(b.delivery_fee_flat ?? 10000),
             detergent_ml_per_kg: Number(b.detergent_ml_per_kg ?? 35),
             receipt_footer_terms: b.receipt_footer_terms || '',
+            bank_name: b.bank_name || '',
+            bank_account_number: b.bank_account_number || '',
+            bank_account_holder: b.bank_account_holder || '',
+            qris_image: null,
+            qris_preview: b.qris_url || null,
+            remove_qris: false,
         });
         branchFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
@@ -2757,6 +2772,69 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                                 <input placeholder="Ketentuan klaim di nota..." value={bForm.receipt_footer_terms} onChange={(e) => setBForm({ ...bForm, receipt_footer_terms: e.target.value })} className="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white" />
                             </div>
                         </div>
+                        <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
+                            <div>
+                                <div className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                                    <CreditCard className="w-4 h-4 text-blue-700" /> Pembayaran Non-Tunai ke Toko
+                                </div>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    Pelanggan bayar langsung ke QRIS / rekening Anda (bukan lewat platform). Tampil di layar kasir, nota digital, dan pesan WA untuk nota yang belum lunas.
+                                </p>
+                            </div>
+                            <div className="grid sm:grid-cols-[auto_1fr] gap-4 items-start">
+                                <div className="flex flex-col items-center gap-2">
+                                    {bForm.qris_preview ? (
+                                        <img src={bForm.qris_preview} alt="QRIS" className="w-32 h-32 rounded-lg bg-white border border-slate-200 p-1 object-contain" />
+                                    ) : (
+                                        <div className="w-32 h-32 rounded-lg border-2 border-dashed border-slate-300 bg-white flex items-center justify-center text-center text-xs text-slate-400 p-2">
+                                            Belum ada QRIS
+                                        </div>
+                                    )}
+                                    <label className="px-3 py-1.5 rounded-lg border border-blue-300 bg-white text-blue-700 text-xs font-semibold cursor-pointer">
+                                        {bForm.qris_preview ? 'Ganti QRIS' : 'Upload QRIS'}
+                                        <input
+                                            type="file"
+                                            accept="image/png,image/jpeg,image/webp"
+                                            className="hidden"
+                                            onChange={async (e) => {
+                                                const file = e.target.files?.[0];
+                                                e.target.value = '';
+                                                if (!file) return;
+                                                try {
+                                                    const img = await compressImageToWebP(file, { maxDim: 1000, quality: 0.92 });
+                                                    setBForm((prev) => ({ ...prev, qris_image: img.dataUrl, qris_preview: img.dataUrl, remove_qris: false }));
+                                                } catch (err) {
+                                                    notify('Gambar QRIS gagal dibaca. Coba file PNG/JPG lain.', 'error');
+                                                }
+                                            }}
+                                        />
+                                    </label>
+                                    {bForm.qris_preview && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setBForm((prev) => ({ ...prev, qris_image: null, qris_preview: null, remove_qris: true }))}
+                                            className="text-xs font-semibold text-red-700"
+                                        >
+                                            Hapus QRIS
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                                    <div>
+                                        <label className="block text-xs text-slate-500 mb-1">Nama Bank / E-wallet</label>
+                                        <input placeholder="BCA, BRI, Mandiri, DANA..." value={bForm.bank_name} onChange={(e) => setBForm({ ...bForm, bank_name: e.target.value })} className="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs text-slate-500 mb-1">Nomor Rekening</label>
+                                        <input inputMode="numeric" placeholder="1234567890" value={bForm.bank_account_number} onChange={(e) => setBForm({ ...bForm, bank_account_number: e.target.value })} className="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white font-mono" />
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                        <label className="block text-xs text-slate-500 mb-1">Atas Nama</label>
+                                        <input placeholder="Nama pemilik rekening" value={bForm.bank_account_holder} onChange={(e) => setBForm({ ...bForm, bank_account_holder: e.target.value })} className="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div className="flex flex-wrap gap-2">
                             <button type="submit" className="px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm sm:text-base">
                                 {editingBranchId ? 'Simpan Perubahan Cabang' : '+ Tambah Cabang'}
@@ -2786,6 +2864,13 @@ export function BranchesPackagesWindow({ state, service, notify, reload, onOpenW
                                             <span className="font-semibold text-slate-900">{b.name} ({b.code})</span>
                                             {b.is_main && (
                                                 <span className="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">Utama</span>
+                                            )}
+                                            {(b.qris_url || b.bank_account_number) && (
+                                                <span className="text-xs px-2 py-0.5 rounded bg-violet-100 text-violet-800 font-semibold">
+                                                    {b.qris_url ? 'QRIS' : ''}
+                                                    {b.qris_url && b.bank_account_number ? ' + ' : ''}
+                                                    {b.bank_account_number ? 'Rekening' : ''}
+                                                </span>
                                             )}
                                             <span className={`text-xs px-2 py-0.5 rounded font-semibold ${isAct ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                                                 {isAct ? 'Aktif' : 'Nonaktif'}

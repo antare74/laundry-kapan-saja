@@ -19,7 +19,9 @@ export default function ReceiptAndWaModal({ order, tenant, branch, isDemo, onClo
         `💰 *Total:* ${formatRp(order.total_amount)} (${order.payment_status === 'paid' ? 'LUNAS' : 'BELUM BAYAR'})`,
         order.precheck_condition_notes ? `📝 *Catatan Khusus:* ${order.precheck_condition_notes}` : null,
         '',
-        `📍 Pantau proses cucian real-time tanpa aplikasi di sini:`,
+        order.payment_status !== 'paid' && (branch?.qris_url || branch?.bank_account_number)
+            ? `💳 Bayar via QRIS/transfer & pantau cucian di sini:`
+            : `📍 Pantau proses cucian real-time tanpa aplikasi di sini:`,
         `${order.tracking_url || window.location.origin}`,
     ]
         .filter((line) => line !== null)

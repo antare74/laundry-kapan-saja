@@ -89,8 +89,11 @@ class SendOrderWhatsappNotification implements ShouldQueue
             ],
         };
 
+        $canPayOnline = $order->payment_status !== 'paid' && $order->branch?->hasStorePaymentInfo();
+
         $lines[] = '';
-        $lines[] = '📍 Pantau status cucian: '.url('/nota/'.$order->public_tracking_token);
+        $lines[] = ($canPayOnline ? '💳 Bayar via QRIS/transfer & pantau cucian: ' : '📍 Pantau status cucian: ')
+            .url('/nota/'.$order->public_tracking_token);
 
         return implode("\n", array_filter($lines, fn (?string $line) => $line !== null));
     }

@@ -9,13 +9,14 @@ use App\Models\Customer;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
 {
     public function storeCustomer(Request $request)
     {
         $validated = $request->validate([
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'name' => ['required', 'string', 'max:100'],
             'phone_wa' => ['required', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:255'],
@@ -85,7 +86,7 @@ class CustomerController extends Controller
         $validated = $request->validate([
             'amount_rp' => ['required', 'integer', 'min:10000', 'max:10000000'],
             'payment_method' => ['required', 'in:cash,qris_toko,transfer'],
-            'branch_id' => ['required', 'integer'],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
         ]);
 
         $user = $request->user();

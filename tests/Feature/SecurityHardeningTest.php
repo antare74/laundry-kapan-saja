@@ -113,4 +113,51 @@ class SecurityHardeningTest extends TestCase
 
         $this->assertGuest();
     }
+
+    public function test_responses_carry_security_headers(): void
+    {
+        $this->get('/')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
+    public function test_owner_cannot_self_confirm_subscription_from_non_loopback_ip_even_in_local(): void
+    {
+        $owner = User::where('email', 'owner@berkahlaundry.id')->firstOrFail();
+        $invoiceId = $this->createPendingInvoiceFor($owner);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->actingAs($owner)
+            ->postJson("/api/workspace/billing/invoices/{$invoiceId}/confirm")
+            ->assertForbidden();
+    }
+
+    public function test_login_is_locked_per_account_after_repeated_failures(): void
+    {
+        $this->withoutMiddleware(PreventRequestForgery::class);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.'.($attempt + 1)])
+                ->post('/login', ['email' => 'owner@berkahlaundry.id', 'password' => 'salah']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.99'])
+            ->from('/login')
+            ->post('/login', ['email' => 'owner@berkahlaundry.id', 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_paying_an_already_paid_order_reports_that_nothing_new_was_recorded(): void
+    {
+        $owner = User::where('email', 'owner@berkahlaundry.id')->firstOrFail();
+        $order = Order::withoutGlobalScopes()->where('tenant_id', $owner->tenant_id)->where('payment_status', 'unpaid')->firstOrFail();
+
+        $this->actingAs($owner)->postJson("/api/workspace/orders/{$order->id}/pay", ['payment_method' => 'cash'])->assertOk()->assertJsonPath('message', 'Pembayaran nota berhasil dicatat!');
+        $this->actingAs($owner)->postJson("/api/workspace/orders/{$order->id}/pay", ['payment_method' => 'cash'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Nota ini sudah lunas, tidak ada pembayaran baru yang dicatat.');
+    }
 }

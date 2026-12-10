@@ -5,6 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="{{ $tenant->tagline ?: $tenant->name.' — Layanan laundry bersih, wangi tahan lama, dengan pelacakan nota digital.' }}">
     <title>{{ $tenant->name }} — Layanan Laundry</title>
+    @php
+        $seoUrl = route('tenant.landing', $tenant->slug);
+        $seoDescription = $tenant->tagline ?: $tenant->name.' — Layanan laundry bersih, wangi tahan lama, dengan pelacakan nota digital.';
+        $seoPhone = $tenant->phone_wa ?: $mainBranch?->phone_wa;
+        $seoLd = array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'LaundryOrDryCleaner',
+            'name' => $tenant->name,
+            'url' => $seoUrl,
+            'description' => $seoDescription,
+            'telephone' => $seoPhone,
+            'address' => $mainBranch?->publicAddress() ? ['@type' => 'PostalAddress', 'streetAddress' => $mainBranch->publicAddress(), 'addressCountry' => 'ID'] : null,
+        ]);
+    @endphp
+    <link rel="canonical" href="{{ $seoUrl }}">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:site_name" content="{{ $tenant->name }}">
+    <meta property="og:title" content="{{ $tenant->name }} — Layanan Laundry">
+    <meta property="og:description" content="{{ $seoDescription }}">
+    <meta property="og:url" content="{{ $seoUrl }}">
+    <script type="application/ld+json">{!! json_encode($seoLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -142,8 +164,8 @@
                         @if ($mainBranch)
                             <div class="mt-2 text-xs leading-relaxed text-white/90">
                                 Outlet Utama: <span class="font-semibold">{{ $mainBranch->name }}</span>
-                                @if ($mainBranch->address)
-                                    — {{ $mainBranch->address }}
+                                @if ($mainBranch->publicAddress())
+                                    — {{ $mainBranch->publicAddress() }}
                                 @endif
                             </div>
                         @endif
@@ -431,7 +453,7 @@
                                         </div>
                                     </div>
                                     <p class="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">
-                                        {{ $branch->address ?: 'Alamat outlet tersedia via WhatsApp.' }}
+                                        {{ $branch->publicAddress() ?: 'Alamat outlet tersedia via WhatsApp.' }}
                                     </p>
                                     <div class="mt-3 flex flex-wrap gap-2 text-[11px] sm:text-xs text-slate-600">
                                         @if ($branch->phone_wa)

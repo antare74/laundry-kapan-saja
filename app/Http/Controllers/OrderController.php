@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
@@ -30,7 +31,7 @@ class OrderController extends Controller
         $this->ensureTenantWritable($tenant);
 
         $validated = $request->validate([
-            'branch_id' => ['required', 'integer'],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'customer_id' => ['nullable', 'integer'],
             'new_customer_name' => ['nullable', 'string', 'max:100'],
             'new_customer_phone' => ['nullable', 'string', 'max:30'],
@@ -452,12 +453,16 @@ class OrderController extends Controller
             'Cucian belum selesai diproses. Serahkan ke pelanggan setelah statusnya Siap Ambil.'
         );
 
-        DB::transaction(function () use ($order, $validated, $markPickedUp) {
+        $alreadySettled = false;
+
+        DB::transaction(function () use ($order, $validated, $markPickedUp, &$alreadySettled) {
             $order = Order::lockForUpdate()->findOrFail($order->id);
 
             // Nota B2B ditagih rekap bulanan: saat diserahkan tidak ikut dilunasi per nota.
             $shouldCollectPayment = $order->payment_status === 'unpaid'
                 || ($order->payment_status === 'b2b_billed' && ! $markPickedUp);
+
+            $alreadySettled = ! $shouldCollectPayment && ! $markPickedUp;
 
             if ($shouldCollectPayment) {
                 if ($validated['payment_method'] === 'deposit_rp') {
@@ -491,7 +496,13 @@ class OrderController extends Controller
             }
         });
 
-        return response()->json(['message' => $markPickedUp ? 'Cucian berhasil diserahkan ke pelanggan!' : 'Pembayaran nota berhasil dicatat!']);
+        $message = match (true) {
+            $markPickedUp => 'Cucian berhasil diserahkan ke pelanggan!',
+            $alreadySettled => 'Nota ini sudah lunas, tidak ada pembayaran baru yang dicatat.',
+            default => 'Pembayaran nota berhasil dicatat!',
+        };
+
+        return response()->json(['message' => $message]);
     }
 
     /**

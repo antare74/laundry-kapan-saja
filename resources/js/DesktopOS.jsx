@@ -340,7 +340,10 @@ export default function DesktopOS({ mode }) {
 
     useEffect(() => {
         const onKeyDown = (e) => {
-            if (e.key === 'Escape' && activeWinKey && !receiptOrder) {
+            if (e.key !== 'Escape') return;
+            if (receiptOrder) {
+                setReceiptOrder(null);
+            } else if (activeWinKey) {
                 requestCloseWindow(activeWinKey);
             }
         };

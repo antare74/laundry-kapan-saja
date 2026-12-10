@@ -136,7 +136,7 @@ class BillingController extends Controller
     {
         $user = $request->user();
         abort_unless(
-            $user->isSuperuser() || ($user->isOwner() && app()->environment('local', 'testing')),
+            $user->isSuperuser() || ($user->isOwner() && app()->environment('local', 'testing') && in_array($request->ip(), ['127.0.0.1', '::1'], true)),
             403,
             'Pembayaran hanya dapat diverifikasi oleh Superuser Platform.'
         );

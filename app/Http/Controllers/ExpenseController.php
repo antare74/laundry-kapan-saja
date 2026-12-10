@@ -8,6 +8,7 @@ use App\Models\CashierShift;
 use App\Models\Expense;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ExpenseController extends Controller
 {
@@ -15,7 +16,7 @@ class ExpenseController extends Controller
     {
         $user = $request->user();
         $validated = $request->validate([
-            'branch_id' => ['required', 'integer'],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'category' => ['required', 'in:deterjen_parfum,gas_listrik,plastik_packing,servis_mesin,operasional,ganti_rugi_klaim'],
             'title' => ['required', 'string', 'max:120'],
             'amount' => ['required', 'integer', 'min:500'],
@@ -139,7 +140,7 @@ class ExpenseController extends Controller
     {
         $user = $request->user();
         $validated = $request->validate([
-            'branch_id' => ['required', 'integer'],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'actual_counted_cash' => ['required', 'integer', 'min:0'],
             'next_opening_cash' => ['required', 'integer', 'min:0'],
             'notes' => ['nullable', 'string', 'max:200'],

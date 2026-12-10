@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 // Halaman Publik, Mode Demo Tanpa Login (0% DB Hit), Landing Page Per Laundry, & Tracking Nota Pelanggan
 Route::get('/', [PublicController::class, 'landing'])->name('landing');
+Route::get('/sitemap.xml', [PublicController::class, 'sitemap'])->name('sitemap');
 Route::get('/demo', [PublicController::class, 'demo'])->name('demo');
 Route::get('/l/{slug}', [PublicController::class, 'tenantLanding'])->name('tenant.landing');
 Route::get('/nota/{token}', [PublicController::class, 'publicTracking'])->name('public.receipt');

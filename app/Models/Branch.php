@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Branch extends Model
 {
+    public const DEFAULT_ADDRESS = 'Alamat Utama Outlet';
+
     use BelongsToTenant;
 
     protected $guarded = ['id'];
@@ -57,5 +59,15 @@ class Branch extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /**
+     * Alamat untuk ditampilkan ke publik; null bila masih alamat bawaan pendaftaran.
+     */
+    public function publicAddress(): ?string
+    {
+        $address = trim((string) $this->address);
+
+        return $address === '' || $address === self::DEFAULT_ADDRESS ? null : $address;
     }
 }

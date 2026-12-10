@@ -187,4 +187,55 @@ class TenantLandingPageTest extends TestCase
             ])
             ->assertStatus(422);
     }
+
+    public function test_landing_pages_expose_canonical_and_json_ld(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Berkah Bersih Laundry',
+            'slug' => 'berkah-bersih',
+            'owner_name' => 'Budi Santoso',
+            'phone_wa' => '081234567890',
+            'landing_enabled' => true,
+        ]);
+
+        $this->get(route('landing'))
+            ->assertOk()
+            ->assertSee('<link rel="canonical" href="'.route('landing').'">', false)
+            ->assertSee('"@type":"SoftwareApplication"', false);
+
+        $this->get(route('tenant.landing', $tenant->slug))
+            ->assertOk()
+            ->assertSee('<link rel="canonical" href="'.route('tenant.landing', $tenant->slug).'">', false)
+            ->assertSee('"@type":"LaundryOrDryCleaner"', false)
+            ->assertSee('"name":"Berkah Bersih Laundry"', false);
+    }
+
+    public function test_json_ld_omits_placeholder_branch_address(): void
+    {
+        $tenant = Tenant::create(['name' => 'Baru', 'slug' => 'baru', 'owner_name' => 'B', 'landing_enabled' => true]);
+        Branch::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'code' => 'BR-01',
+            'name' => 'Cabang Utama',
+            'address' => 'Alamat Utama Outlet',
+            'is_main' => true,
+            'is_active' => true,
+        ]);
+
+        $this->get(route('tenant.landing', $tenant->slug))
+            ->assertOk()
+            ->assertDontSee('"streetAddress"', false)
+            ->assertDontSee('Alamat Utama Outlet');
+    }
+
+    public function test_sitemap_lists_only_enabled_tenant_landings(): void
+    {
+        Tenant::create(['name' => 'Aktif', 'slug' => 'aktif', 'owner_name' => 'A', 'landing_enabled' => true]);
+        Tenant::create(['name' => 'Mati', 'slug' => 'mati', 'owner_name' => 'B', 'landing_enabled' => false]);
+
+        $this->get(route('sitemap'))
+            ->assertOk()
+            ->assertSee(route('tenant.landing', 'aktif'), false)
+            ->assertDontSee(route('tenant.landing', 'mati'), false);
+    }
 }

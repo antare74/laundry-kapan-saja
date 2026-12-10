@@ -400,7 +400,7 @@ class OperationalGuardrailsTest extends TestCase
             'amount_rp' => 50000,
             'payment_method' => 'cash',
             'branch_id' => $foreignBranch->id,
-        ])->assertNotFound();
+        ])->assertUnprocessable();
 
         $this->assertSame((int) $customer->deposit_balance_rp, (int) $customer->fresh()->deposit_balance_rp);
     }
@@ -628,5 +628,41 @@ class OperationalGuardrailsTest extends TestCase
         $summary = $this->actingAs($this->owner)->getJson('/api/workspace/reports/ledger')->assertOk()->json('summary');
 
         $this->assertSame($expected, $summary['paid_revenue']);
+    }
+
+    public function test_staff_and_customer_cannot_be_attached_to_another_tenants_branch(): void
+    {
+        $this->post('/register', [
+            'laundry_name' => 'Laundry Tetangga',
+            'owner_name' => 'Pak Tetangga',
+            'phone_wa' => '081900001111',
+            'email' => 'tetangga@laundry.id',
+            'password' => 'password123',
+            'owner_pin' => '4321',
+        ]);
+        auth()->logout();
+
+        $foreignBranch = Branch::withoutGlobalScopes()
+            ->where('tenant_id', User::where('email', 'tetangga@laundry.id')->value('tenant_id'))
+            ->firstOrFail();
+        $owner = User::where('email', 'owner@berkahlaundry.id')->firstOrFail();
+
+        $this->actingAs($owner)->postJson('/api/workspace/staff', [
+            'branch_id' => $foreignBranch->id,
+            'name' => 'Penyusup',
+            'email' => 'penyusup@example.test',
+            'role' => 'cashier',
+            'password' => 'secret12',
+            'base_salary' => 0,
+            'daily_meal_allowance' => 0,
+        ])->assertUnprocessable()->assertJsonValidationErrors('branch_id');
+
+        $this->actingAs($owner)->postJson('/api/workspace/customers', [
+            'branch_id' => $foreignBranch->id,
+            'name' => 'Pelanggan Asing',
+            'phone_wa' => '081299990000',
+        ])->assertUnprocessable()->assertJsonValidationErrors('branch_id');
+
+        $this->assertDatabaseMissing('users', ['email' => 'penyusup@example.test']);
     }
 }

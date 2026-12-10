@@ -10,6 +10,7 @@ use App\Models\Payroll;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class StaffController extends Controller
 {
@@ -19,7 +20,7 @@ class StaffController extends Controller
         abort_unless($user->isOwner(), 403);
 
         $validated = $request->validate([
-            'branch_id' => ['required', 'integer'],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -65,7 +66,7 @@ class StaffController extends Controller
         abort_unless($user->isOwner() && (int) $staff->tenant_id === (int) $user->tenant_id, 403);
 
         $validated = $request->validate([
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:30'],
             'role' => ['required', 'in:admin_branch,cashier,production,courier'],

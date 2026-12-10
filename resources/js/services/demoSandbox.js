@@ -842,6 +842,7 @@ export const demoSandboxService = {
             throw new Error('Cucian belum selesai diproses. Serahkan ke pelanggan setelah statusnya Siap Ambil.');
         }
         const shouldCollect = order.payment_status === 'unpaid' || (order.payment_status === 'b2b_billed' && !markPickedUp);
+        const alreadySettled = !shouldCollect && !markPickedUp;
         if (shouldCollect) {
             if (payload.payment_method === 'deposit_rp') {
                 await adjustDemoDeposit(order.customer_id, -order.total_amount, 'payment', {
@@ -861,6 +862,9 @@ export const demoSandboxService = {
             await db.orders.update(order.id, { process_status: 'completed' });
         }
 
+        if (alreadySettled) {
+            return { message: 'Nota ini sudah lunas, tidak ada pembayaran baru yang dicatat.' };
+        }
         return { message: markPickedUp ? 'Cucian berhasil diserahkan ke pelanggan!' : 'Pembayaran nota berhasil dicatat!' };
     },
 

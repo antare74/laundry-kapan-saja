@@ -6,6 +6,27 @@
     <meta name="description" content="KapanSaja Laundry (laundry.kapansaja.com): sistem kasir, kontrol cucian, absensi GPS 300m, dan rekap gaji laundry UMKM dalam satu layar desktop.">
     <meta name="theme-color" content="#F7F9FC">
     <title>KapanSaja Laundry, Kasir dan Operasional Laundry dalam Satu Layar</title>
+    <link rel="canonical" href="{{ route('landing') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="KapanSaja Laundry">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:title" content="KapanSaja Laundry, Kasir dan Operasional Laundry dalam Satu Layar">
+    <meta property="og:description" content="Sistem kasir, kontrol cucian, absensi GPS, dan rekap gaji laundry UMKM. Bulan pertama gratis.">
+    <meta property="og:url" content="{{ route('landing') }}">
+    <meta property="og:image" content="{{ asset('images/workspace-shot.webp') }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{!! json_encode([
+        '@context' => 'https://schema.org',
+        '@type' => 'SoftwareApplication',
+        'name' => 'KapanSaja Laundry',
+        'url' => route('landing'),
+        'applicationCategory' => 'BusinessApplication',
+        'operatingSystem' => 'Web',
+        'inLanguage' => 'id',
+        'description' => 'Sistem kasir, kontrol cucian, absensi GPS, dan rekap gaji untuk laundry UMKM.',
+        'image' => asset('images/workspace-shot.webp'),
+        'offers' => ['@type' => 'Offer', 'price' => '100000', 'priceCurrency' => 'IDR', 'url' => route('landing').'#harga'],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -67,13 +88,14 @@
         <section class="relative overflow-hidden px-5 pb-14 pt-12 sm:px-8 lg:pb-20 lg:pt-16">
             <div class="mx-auto grid max-w-7xl items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-4">
                 <div class="relative z-10 max-w-xl">
-                    <p class="reveal-up text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-400">Gratis bulan pertama · 3 cabang</p>
+                    <p class="reveal-up text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-400">Kasir dan pelacak cucian untuk laundry UMKM</p>
                     <h1 class="reveal-up mt-5 text-[38px] font-bold leading-[1.08] tracking-[-0.035em] sm:text-[46px]" style="--delay: 80ms">Cucian terlacak dari nota sampai rak.</h1>
-                    <p class="reveal-up mt-5 max-w-[52ch] text-[15px] leading-relaxed text-slate-600 sm:text-base dark:text-slate-300" style="--delay: 160ms">Dari nota, cuci & setrika, sampai nomor rak: setiap cucian bisa dilacak. Kasir baru pun langsung paham alurnya.</p>
+                    <p class="reveal-up mt-5 max-w-[52ch] text-[15px] leading-relaxed text-slate-600 sm:text-base dark:text-slate-300" style="--delay: 160ms">Nota, tahap cuci dan setrika, nomor rak, dan tautan pelacakan di WhatsApp tercatat dalam satu alur. Pelanggan cek sendiri, kasir baru pun langsung paham.</p>
                     <div class="reveal-up mt-8 flex flex-wrap items-center gap-3" style="--delay: 240ms">
                         <a href="{{ route('register') }}" class="inline-flex items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_rgba(29,78,216,0.9)] transition hover:-translate-y-0.5 hover:bg-blue-800 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Coba Gratis 30 Hari</a>
                         <a href="{{ route('demo') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:bg-slate-50 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10">Lihat Simulasi</a>
                     </div>
+                    <p class="reveal-up mt-3 text-xs text-slate-500 dark:text-slate-400" style="--delay: 300ms">Bulan pertama gratis untuk 3 cabang. Tanpa kartu kredit.</p>
                 </div>
 
                 <div class="hero-scene relative h-[360px] sm:h-[480px] lg:h-[560px]" id="hero-scene">

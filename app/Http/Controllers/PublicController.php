@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\ServicePackage;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 
 class PublicController extends Controller
@@ -15,6 +16,24 @@ class PublicController extends Controller
     public function landing()
     {
         return view('landing');
+    }
+
+    /**
+     * Sitemap XML: beranda, demo, dan landing tenant yang aktif.
+     */
+    public function sitemap(): Response
+    {
+        $urls = [route('landing'), route('demo')];
+
+        Tenant::where('landing_enabled', true)
+            ->where('status', '!=', 'suspended')
+            ->orderBy('id')
+            ->pluck('slug')
+            ->each(function (string $slug) use (&$urls): void {
+                $urls[] = route('tenant.landing', $slug);
+            });
+
+        return response()->view('sitemap', ['urls' => $urls])->header('Content-Type', 'application/xml');
     }
 
     /**

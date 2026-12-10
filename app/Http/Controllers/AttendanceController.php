@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\StaffSchedule;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AttendanceController extends Controller
 {
@@ -15,7 +16,7 @@ class AttendanceController extends Controller
         $user = $request->user();
         // Jarak, telat & lembur dihitung server: karyawan hanya mengirim koordinat asli perangkat.
         $validated = $request->validate([
-            'branch_id' => ['required', 'integer'],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'selfie_note' => ['nullable', 'string', 'max:120'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
@@ -94,7 +95,7 @@ class AttendanceController extends Controller
     {
         $user = $request->user();
         $validated = $request->validate([
-            'branch_id' => ['required', 'integer'],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'user_id' => ['required', 'integer'],
             'schedule_date' => ['required', 'date'],
             'type' => ['required', 'in:work,day_off,leave,sick,permit'],
@@ -171,7 +172,7 @@ class AttendanceController extends Controller
         abort_unless($user->isOwner(), 403, 'Hanya Owner yang dapat mengoreksi absensi manual.');
 
         $validated = $request->validate([
-            'branch_id' => ['required', 'integer'],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'user_id' => ['required', 'integer'],
             'work_date' => ['required', 'date'],
             'worked_hours' => ['required', 'numeric', 'min:0', 'max:24'],

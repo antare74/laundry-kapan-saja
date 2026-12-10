@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Throwable;
@@ -34,11 +35,22 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $throttleKey = 'login-account:'.Str::lower($credentials['email']);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            return back()->withErrors([
+                'email' => 'Terlalu banyak percobaan masuk. Coba lagi dalam '.(int) ceil(RateLimiter::availableIn($throttleKey) / 60).' menit.',
+            ])->onlyInput('email');
+        }
+
         if (Auth::attempt([...$credentials, 'is_active' => true], $request->boolean('remember'))) {
+            RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
             return redirect()->intended('/app');
         }
+
+        RateLimiter::hit($throttleKey, 900);
 
         return back()->withErrors([
             'email' => 'Email atau kata sandi tidak cocok.',
@@ -47,7 +59,7 @@ class AuthController extends Controller
 
     public function quickLogin(Request $request)
     {
-        abort_unless(app()->environment('local', 'testing'), 403);
+        abort_unless(app()->environment('local', 'testing') && in_array($request->ip(), ['127.0.0.1', '::1'], true), 403);
 
         $email = $request->input('email');
         $user = User::where('email', $email)->firstOrFail();
@@ -270,7 +282,7 @@ class AuthController extends Controller
                 'tenant_id' => $tenant->id,
                 'code' => 'CBG-01',
                 'name' => 'Cabang Utama',
-                'address' => 'Alamat Utama Outlet',
+                'address' => Branch::DEFAULT_ADDRESS,
                 'phone_wa' => $data['phone_wa'],
                 'free_delivery_min_kg' => 5,
                 'delivery_fee_flat' => 10000,

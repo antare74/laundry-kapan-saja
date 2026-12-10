@@ -33,16 +33,16 @@ Route::post('/payments/duitku/callback', DuitkuCallbackController::class)->name(
 
 // Autentikasi UMKM & Superuser
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:15,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware(['throttle:15,1', 'recaptcha:login']);
 Route::post('/quick-login', [AuthController::class, 'quickLogin'])->name('quick.login');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+Route::post('/register', [AuthController::class, 'register'])->middleware(['throttle:10,1', 'recaptcha:register']);
 Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('auth.google')->middleware('throttle:10,1');
 Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback')->middleware('throttle:10,1');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware('guest')->group(function () {
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
-    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email')->middleware('throttle:6,1');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email')->middleware(['throttle:6,1', 'recaptcha:forgot_password']);
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update')->middleware('throttle:6,1');
 });

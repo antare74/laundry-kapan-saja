@@ -44,6 +44,7 @@
                 <label class="block text-sm font-semibold text-slate-700 mb-1.5">Alamat Email</label>
                 <input type="email" name="email" value="{{ old('email') }}" required autofocus class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
             </div>
+            @include('auth.recaptcha', ['action' => 'forgot_password'])
             <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-base transition">
                 Kirim Link Reset
             </button>

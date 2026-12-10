@@ -84,6 +84,8 @@
                 </div>
             </div>
 
+            @include('auth.recaptcha', ['action' => 'register'])
+
             <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-base transition">
                 Buat Akun & Buka Aplikasi
             </button>

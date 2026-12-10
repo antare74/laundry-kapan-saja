@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\VerifyRecaptcha;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [EnsureUserIsActive::class, SecurityHeaders::class]);
+        $middleware->alias(['recaptcha' => VerifyRecaptcha::class]);
         $middleware->preventRequestForgery(except: ['payments/duitku/callback']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -65,6 +65,7 @@
                 </div>
                 <input type="password" name="password" required autocomplete="current-password" class="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
             </div>
+            @include('auth.recaptcha', ['action' => 'login'])
             <button type="submit" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-base transition">
                 Masuk ke Aplikasi
             </button>

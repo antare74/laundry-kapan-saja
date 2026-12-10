@@ -4376,6 +4376,11 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
     const branchCount = (state.branches || []).length;
     const [billingCycle, setBillingCycle] = useState('yearly');
     const paymentsEnabled = state.payments_enabled !== false;
+    const renewalMailto = state.support_email
+        ? `mailto:${state.support_email}?subject=${encodeURIComponent(`Perpanjangan langganan - ${t.name || 'toko saya'}`)}&body=${encodeURIComponent(
+              `Halo, saya ingin memperpanjang langganan KapanSaja Laundry.\n\nNama usaha: ${t.name || '-'}\nPaket: ${t.plan === 'juragan_500k' ? 'Juragan' : 'UMKM'}\nSisa masa aktif: ${t.days_remaining ?? '-'} hari\n\nMohon info cara pembayarannya.`,
+          )}`
+        : null;
 
     const handleOrderPlan = async (code) => {
         try {
@@ -4446,6 +4451,16 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
                         'tim kami'
                     )}{' '}
                     untuk perpanjangan.
+                    {renewalMailto && (
+                        <div className="mt-2">
+                            <a
+                                href={renewalMailto}
+                                className="inline-flex items-center rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                            >
+                                Minta perpanjangan lewat email
+                            </a>
+                        </div>
+                    )}
                 </div>
             )}
 

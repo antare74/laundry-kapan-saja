@@ -39,7 +39,7 @@
         @endif
 
         {{-- Tombol disembunyikan bila OAuth Google belum dikonfigurasi agar tidak berujung error 400 di Google. --}}
-        @if (config('services.google.client_id'))
+        @if (config('services.google.client_id') && config('services.google.enabled'))
             <a href="{{ route('auth.google') }}" class="mt-5 flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white py-3 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:bg-slate-50 active:translate-y-0">
                 <span class="grid size-6 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">G</span>
                 Lanjut dengan Google
@@ -75,5 +75,6 @@
             Belum memiliki akun toko? <a href="/register" class="text-blue-700 font-semibold hover:underline">Daftar Gratis Bulan Pertama</a>
         </p>
     </div>
+    @include('partials.crisp')
 </body>
 </html>

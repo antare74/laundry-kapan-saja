@@ -354,6 +354,8 @@
                     <a href="{{ route('login') }}" class="transition hover:text-blue-700 dark:hover:text-blue-400">Masuk</a>
                 @endauth
                 <a href="{{ route('demo') }}" class="transition hover:text-blue-700 dark:hover:text-blue-400">Simulasi</a>
+                <a href="{{ route('legal.terms') }}" class="transition hover:text-blue-700 dark:hover:text-blue-400">Syarat</a>
+                <a href="{{ route('legal.privacy') }}" class="transition hover:text-blue-700 dark:hover:text-blue-400">Privasi</a>
             </nav>
         </div>
         <p class="mx-auto mt-8 max-w-7xl text-xs text-slate-500 dark:text-slate-400">© {{ date('Y') }} KapanSaja Laundry (kapansaja.com). Dibuat untuk laundry yang ingin rapi tanpa kerja ekstra.</p>
@@ -470,5 +472,6 @@
             });
         }
     </script>
+    @include('partials.crisp')
 </body>
 </html>

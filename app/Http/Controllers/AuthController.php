@@ -154,7 +154,7 @@ class AuthController extends Controller
 
     public function redirectToGoogle()
     {
-        if (! config('services.google.client_id') || ! config('services.google.client_secret')) {
+        if (! config('services.google.enabled') || ! config('services.google.client_id') || ! config('services.google.client_secret')) {
             return redirect()->route('login')->withErrors([
                 'email' => 'Login dengan Google belum diaktifkan. Silakan masuk memakai email & password.',
             ]);

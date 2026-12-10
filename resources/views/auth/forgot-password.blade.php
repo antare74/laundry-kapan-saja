@@ -54,5 +54,6 @@
             Sudah ingat? <a href="/login" class="text-blue-700 font-semibold hover:underline">Kembali ke halaman masuk</a>
         </p>
     </div>
+    @include('partials.crisp')
 </body>
 </html>

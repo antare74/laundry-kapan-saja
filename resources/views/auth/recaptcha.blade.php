@@ -1,4 +1,5 @@
 @if (config('services.recaptcha.site_key') && config('services.recaptcha.secret'))
+    <style>.grecaptcha-badge { visibility: hidden; }</style>
     <input type="hidden" name="recaptcha_token" value="">
     <p class="text-[11px] leading-snug text-slate-500">
         Dilindungi reCAPTCHA. <a href="https://policies.google.com/privacy" class="underline" target="_blank" rel="noopener">Privasi</a> dan <a href="https://policies.google.com/terms" class="underline" target="_blank" rel="noopener">Ketentuan</a> Google berlaku.

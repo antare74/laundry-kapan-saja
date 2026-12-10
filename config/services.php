@@ -40,9 +40,14 @@ return [
     ],
 
     'google' => [
+        'enabled' => (bool) env('GOOGLE_LOGIN_ENABLED', true),
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL').'/auth/google/callback'),
+    ],
+
+    'crisp' => [
+        'website_id' => env('CRISP_WEBSITE_ID'),
     ],
 
     'recaptcha' => [

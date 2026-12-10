@@ -23,7 +23,7 @@ class PublicController extends Controller
      */
     public function sitemap(): Response
     {
-        $urls = [route('landing'), route('demo')];
+        $urls = [route('landing'), route('demo'), route('legal.terms'), route('legal.privacy')];
 
         Tenant::where('landing_enabled', true)
             ->where('status', '!=', 'suspended')

@@ -167,6 +167,24 @@ class Tenant extends Model
         ];
     }
 
+    /**
+     * Halaman toko baru layak diindeks Google setelah ada paket layanan aktif
+     * dan alamat cabang asli (bukan alamat bawaan).
+     */
+    public function hasLandingContent(): bool
+    {
+        $hasPackage = ServicePackage::withoutGlobalScopes()
+            ->where('tenant_id', $this->id)
+            ->where('is_active', true)
+            ->exists();
+
+        return $hasPackage && Branch::withoutGlobalScopes()
+            ->where('tenant_id', $this->id)
+            ->where('is_active', true)
+            ->get()
+            ->contains(fn (Branch $branch): bool => $branch->publicAddress() !== null);
+    }
+
     public function branches(): HasMany
     {
         return $this->hasMany(Branch::class);

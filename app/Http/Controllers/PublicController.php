@@ -28,9 +28,10 @@ class PublicController extends Controller
         Tenant::where('landing_enabled', true)
             ->where('status', '!=', 'suspended')
             ->orderBy('id')
-            ->pluck('slug')
-            ->each(function (string $slug) use (&$urls): void {
-                $urls[] = route('tenant.landing', $slug);
+            ->get()
+            ->filter(fn (Tenant $tenant): bool => $tenant->hasLandingContent())
+            ->each(function (Tenant $tenant) use (&$urls): void {
+                $urls[] = route('tenant.landing', $tenant->slug);
             });
 
         return response()->view('sitemap', ['urls' => $urls])->header('Content-Type', 'application/xml');
@@ -115,6 +116,7 @@ class PublicController extends Controller
 
         return view('tenant_landing', [
             'tenant' => $tenant,
+            'indexable' => $tenant->hasLandingContent(),
             'branches' => $branches,
             'mainBranch' => $mainBranch,
             'packages' => $packages,

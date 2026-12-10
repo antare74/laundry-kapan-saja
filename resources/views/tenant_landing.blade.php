@@ -19,6 +19,9 @@
             'address' => $mainBranch?->publicAddress() ? ['@type' => 'PostalAddress', 'streetAddress' => $mainBranch->publicAddress(), 'addressCountry' => 'ID'] : null,
         ]);
     @endphp
+    @unless ($indexable)
+        <meta name="robots" content="noindex, follow">
+    @endunless
     <link rel="canonical" href="{{ $seoUrl }}">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="id_ID">

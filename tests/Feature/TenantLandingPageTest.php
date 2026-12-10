@@ -230,15 +230,53 @@ class TenantLandingPageTest extends TestCase
             ->assertDontSee('Alamat Utama Outlet');
     }
 
-    public function test_sitemap_lists_only_enabled_tenant_landings(): void
+    private function fillLandingContent(Tenant $tenant): void
     {
-        Tenant::create(['name' => 'Aktif', 'slug' => 'aktif', 'owner_name' => 'A', 'landing_enabled' => true]);
+        Branch::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'code' => 'BR-01',
+            'name' => 'Cabang Utama',
+            'address' => 'Jl. Melati No. 5',
+            'is_main' => true,
+            'is_active' => true,
+        ]);
+        ServicePackage::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Cuci Kiloan',
+            'category' => 'kiloan',
+            'price' => 7000,
+            'unit' => 'kg',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_sitemap_lists_only_enabled_tenant_landings_with_content(): void
+    {
+        $aktif = Tenant::create(['name' => 'Aktif', 'slug' => 'aktif', 'owner_name' => 'A', 'landing_enabled' => true]);
+        $this->fillLandingContent($aktif);
         Tenant::create(['name' => 'Mati', 'slug' => 'mati', 'owner_name' => 'B', 'landing_enabled' => false]);
+        Tenant::create(['name' => 'Kosong', 'slug' => 'kosong', 'owner_name' => 'C', 'landing_enabled' => true]);
 
         $this->get(route('sitemap'))
             ->assertOk()
             ->assertSee(route('tenant.landing', 'aktif'), false)
-            ->assertDontSee(route('tenant.landing', 'mati'), false);
+            ->assertDontSee(route('tenant.landing', 'mati'), false)
+            ->assertDontSee(route('tenant.landing', 'kosong'), false);
+    }
+
+    public function test_landing_is_noindex_until_packages_and_real_address_are_filled(): void
+    {
+        $tenant = Tenant::create(['name' => 'Baru', 'slug' => 'baru', 'owner_name' => 'B', 'landing_enabled' => true]);
+
+        $this->get(route('tenant.landing', $tenant->slug))
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex, follow">', false);
+
+        $this->fillLandingContent($tenant);
+
+        $this->get(route('tenant.landing', $tenant->slug))
+            ->assertOk()
+            ->assertDontSee('noindex', false);
     }
 
     public function test_private_complaint_text_is_never_shown_as_a_public_testimonial(): void

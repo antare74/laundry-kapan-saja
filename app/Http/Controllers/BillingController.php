@@ -18,6 +18,11 @@ class BillingController extends Controller
     {
         $user = $request->user();
         abort_unless($user->isOwner(), 403);
+        abort_unless(
+            config('services.duitku.enabled'),
+            503,
+            'Pembayaran online belum tersedia. Bulan pertama gratis, hubungi kami untuk perpanjangan.'
+        );
 
         $validated = $request->validate([
             'package_code' => ['required', 'in:umkm_100k,juragan_500k,yearly_1000k,wa_topup_100'],

@@ -4375,6 +4375,7 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
     const t = state.tenant || {};
     const branchCount = (state.branches || []).length;
     const [billingCycle, setBillingCycle] = useState('yearly');
+    const paymentsEnabled = state.payments_enabled !== false;
 
     const handleOrderPlan = async (code) => {
         try {
@@ -4434,6 +4435,12 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
 
     return (
         <div className="space-y-5 max-w-4xl mx-auto">
+            {!paymentsEnabled && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm text-amber-900">
+                    Pembayaran online belum tersedia. Bulan pertama gratis, hubungi kami untuk perpanjangan.
+                </div>
+            )}
+
             {/* Status Langganan Saat Ini ala App AI */}
             <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-md">
                 <div className="space-y-1 min-w-0">
@@ -4523,7 +4530,7 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
                     <button
                         type="button"
                         onClick={() => handleOrderPlan(umkmPlan.code)}
-                        disabled={umkmBlocked}
+                        disabled={umkmBlocked || !paymentsEnabled}
                         className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base transition"
                     >
                         {isUmkmActive ? 'Perpanjang UMKM' : 'Upgrade ke UMKM'}
@@ -4568,7 +4575,8 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
                     <button
                         type="button"
                         onClick={() => handleOrderPlan('juragan_500k')}
-                        className="w-full py-3 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-bold text-sm sm:text-base transition"
+                        disabled={!paymentsEnabled}
+                        className="w-full py-3 rounded-xl bg-white hover:bg-slate-100 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-sm sm:text-base transition"
                     >
                         {isJuraganActive ? 'Perpanjang Juragan' : 'Upgrade ke Juragan'}
                     </button>
@@ -4576,7 +4584,9 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
             </div>
 
             <div className="text-xs text-slate-500 text-center">
-                Pembayaran instan via QRIS, Virtual Account, atau e-wallet. Paket langsung aktif otomatis.
+                {paymentsEnabled
+                    ? 'Pembayaran instan via QRIS, Virtual Account, atau e-wallet. Paket langsung aktif otomatis.'
+                    : 'Pembayaran online sedang dinonaktifkan sementara.'}
             </div>
 
             {(state.subscription_invoices || []).length > 0 && (

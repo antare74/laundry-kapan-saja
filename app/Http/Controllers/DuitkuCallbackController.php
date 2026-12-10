@@ -14,6 +14,8 @@ class DuitkuCallbackController extends Controller
      */
     public function __invoke(Request $request): Response
     {
+        abort_unless(config('services.duitku.enabled'), 503, 'Pembayaran online dinonaktifkan');
+
         $validated = $request->validate([
             'merchantCode' => ['required', 'string'],
             'amount' => ['required', 'string'],

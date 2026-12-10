@@ -226,6 +226,7 @@ class WorkspaceApiController extends Controller
             'expenses' => Expense::where('branch_id', $activeBranchId)->latest('expense_date')->limit(40)->get(),
             'audit_logs' => $user->isOwner() ? AuditLog::latest()->limit(40)->get() : [],
             'subscription_invoices' => SubscriptionInvoice::latest()->limit(20)->get(),
+            'payments_enabled' => (bool) config('services.duitku.enabled'),
             'guides' => $guides,
             'announcements' => $announcements,
             'metrics' => [

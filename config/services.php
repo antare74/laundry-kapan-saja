@@ -46,6 +46,12 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL').'/auth/google/callback'),
     ],
 
+    'analytics' => [
+        'provider' => env('ANALYTICS_PROVIDER'),
+        'site_id' => env('ANALYTICS_SITE_ID'),
+        'src' => env('ANALYTICS_SRC'),
+    ],
+
     'crisp' => [
         'website_id' => env('CRISP_WEBSITE_ID'),
     ],

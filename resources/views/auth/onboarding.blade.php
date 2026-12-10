@@ -62,8 +62,8 @@
                 </div>
             </div>
             <div>
-                <label for="owner_pin" class="block text-sm font-semibold text-slate-700 mb-1.5">PIN Otorisasi Pemilik (4 sampai 6 angka)</label>
-                <input id="owner_pin" type="password" name="owner_pin" inputmode="numeric" placeholder="1234 (Kunci batal nota)" required class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
+                <label for="owner_pin" class="block text-sm font-semibold text-slate-700 mb-1.5">PIN Pembatalan Nota (opsional, 4 sampai 6 angka)</label>
+                <input id="owner_pin" type="password" name="owner_pin" inputmode="numeric" placeholder="Opsional, bisa diatur nanti" class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-base focus:border-blue-700 outline-none">
                 <p class="mt-1.5 text-xs text-slate-500">Dipakai untuk membatalkan nota dan mengubah data sensitif.</p>
             </div>
 

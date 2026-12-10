@@ -75,6 +75,7 @@
             Belum memiliki akun toko? <a href="/register" class="text-blue-700 font-semibold hover:underline">Daftar Gratis Bulan Pertama</a>
         </p>
     </div>
+    @include('partials.analytics')
     @include('partials.crisp')
 </body>
 </html>

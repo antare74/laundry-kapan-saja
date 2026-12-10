@@ -35,6 +35,7 @@
         <ul>
             <li><strong>Hostinger:</strong> penyedia hosting dan basis data tempat aplikasi berjalan.</li>
             <li><strong>Google reCAPTCHA:</strong> memeriksa apakah pengunjung manusia pada formulir masuk, daftar, dan lupa kata sandi. Berlaku <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Kebijakan Privasi</a> dan <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Ketentuan</a> Google.</li>
+            <li><strong>Analitik pengunjung:</strong> kami mengukur jumlah kunjungan dan klik pada situs ini memakai layanan analitik yang tidak menggunakan cookie pelacak lintas situs.</li>
             <li><strong>Crisp:</strong> layanan obrolan dukungan di situs ini. Percakapan Anda diproses oleh Crisp.</li>
             <li><strong>Google (masuk dengan Google), Duitku (pembayaran), dan layanan WhatsApp:</strong> hanya bila fitur tersebut diaktifkan dan Anda menggunakannya.</li>
         </ul>

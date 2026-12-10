@@ -37,6 +37,7 @@
             Pertanyaan tentang halaman ini? Hubungi <a href="mailto:{{ config('app.support_email') }}" class="text-blue-700 underline">{{ config('app.support_email') }}</a>.
         </p>
     </main>
+    @include('partials.analytics')
     @include('partials.crisp')
 </body>
 </html>

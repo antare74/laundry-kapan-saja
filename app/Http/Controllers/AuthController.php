@@ -128,12 +128,13 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'laundry_name' => ['required', 'string', 'max:120'],
-            'owner_name' => ['required', 'string', 'max:100'],
+            'owner_name' => ['nullable', 'string', 'max:100'],
             'phone_wa' => ['required', 'string', 'max:30'],
             'email' => ['required', 'email', 'max:120', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6'],
-            'owner_pin' => ['required', 'digits_between:4,6'],
+            'owner_pin' => ['nullable', 'digits_between:4,6'],
         ]);
+        $validated['owner_name'] = $validated['owner_name'] ?? 'Pemilik '.Str::limit($validated['laundry_name'], 80, '');
 
         $user = User::create([
             'name' => $validated['owner_name'],
@@ -149,7 +150,7 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect('/app');
+        return redirect('/app')->with('just_registered', true);
     }
 
     public function redirectToGoogle()
@@ -245,18 +246,19 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'laundry_name' => ['required', 'string', 'max:120'],
-            'owner_name' => ['required', 'string', 'max:100'],
+            'owner_name' => ['nullable', 'string', 'max:100'],
             'phone_wa' => ['required', 'string', 'max:30'],
-            'owner_pin' => ['required', 'digits_between:4,6'],
+            'owner_pin' => ['nullable', 'digits_between:4,6'],
         ]);
+        $validated['owner_name'] = $validated['owner_name'] ?? $user->name;
 
         $this->provisionWorkspace($user, $validated);
 
-        return redirect('/app');
+        return redirect('/app')->with('just_registered', true);
     }
 
     /**
-     * @param  array{laundry_name: string, owner_name: string, phone_wa: string, owner_pin: string}  $data
+     * @param  array{laundry_name: string, owner_name: string, phone_wa: string, owner_pin?: string|null}  $data
      */
     private function provisionWorkspace(User $owner, array $data): void
     {
@@ -275,7 +277,7 @@ class AuthController extends Controller
                 'trial_ends_at' => now()->addDays(30),
                 'subscription_ends_at' => now()->addDays(30),
                 'wa_token_balance' => 25,
-                'owner_pin_hash' => Hash::make($data['owner_pin']),
+                'owner_pin_hash' => Hash::make($data['owner_pin'] ?? Str::random(40)),
             ]);
 
             $mainBranch = Branch::withoutGlobalScopes()->create([

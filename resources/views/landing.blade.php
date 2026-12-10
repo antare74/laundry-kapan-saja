@@ -89,7 +89,7 @@
             <div class="mx-auto grid max-w-7xl items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-4">
                 <div class="relative z-10 max-w-xl">
                     <p class="reveal-up text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-400">Kasir dan pelacak cucian untuk laundry UMKM</p>
-                    <h1 class="reveal-up mt-5 text-[38px] font-bold leading-[1.08] tracking-[-0.035em] sm:text-[46px]" style="--delay: 80ms">Cucian terlacak dari nota sampai rak.</h1>
+                    <h1 class="reveal-up mt-5 text-[38px] font-bold leading-[1.08] tracking-[-0.035em] sm:text-[46px]" style="--delay: 80ms">Cegah cucian tertukar, dari nota sampai rak.</h1>
                     <p class="reveal-up mt-5 max-w-[52ch] text-[15px] leading-relaxed text-slate-600 sm:text-base dark:text-slate-300" style="--delay: 160ms">Nota, tahap cuci dan setrika, nomor rak, dan tautan pelacakan di WhatsApp tercatat dalam satu alur. Pelanggan cek sendiri, kasir baru pun langsung paham.</p>
                     <div class="reveal-up mt-8 flex flex-wrap items-center gap-3" style="--delay: 240ms">
                         <a href="{{ route('register') }}" class="inline-flex items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_rgba(29,78,216,0.9)] transition hover:-translate-y-0.5 hover:bg-blue-800 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Coba Gratis 30 Hari</a>
@@ -472,6 +472,7 @@
             });
         }
     </script>
+    @include('partials.analytics')
     @include('partials.crisp')
 </body>
 </html>

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\Order;
 use App\Models\ServicePackage;
 use App\Models\Tenant;
 use App\Models\User;
@@ -237,5 +239,36 @@ class TenantLandingPageTest extends TestCase
             ->assertOk()
             ->assertSee(route('tenant.landing', 'aktif'), false)
             ->assertDontSee(route('tenant.landing', 'mati'), false);
+    }
+
+    public function test_private_complaint_text_is_never_shown_as_a_public_testimonial(): void
+    {
+        $tenant = Tenant::create(['name' => 'Ulasan', 'slug' => 'ulasan', 'owner_name' => 'U', 'landing_enabled' => true]);
+        $branch = Branch::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'code' => 'UL-01',
+            'name' => 'Cabang Utama',
+            'is_main' => true,
+            'is_active' => true,
+        ]);
+        $customer = Customer::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'name' => 'Pelanggan Rahasia',
+            'phone_wa' => '081200001234',
+        ]);
+        Order::withoutGlobalScopes()->forceCreate([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'customer_id' => $customer->id,
+            'invoice_code' => 'INV-UL-1',
+            'public_tracking_token' => str_repeat('a', 40),
+            'customer_rating' => 5,
+            'customer_complaint_text' => 'keluhan-privat-jangan-tampil',
+        ]);
+
+        $this->get(route('tenant.landing', $tenant->slug))
+            ->assertOk()
+            ->assertDontSee('keluhan-privat-jangan-tampil');
     }
 }

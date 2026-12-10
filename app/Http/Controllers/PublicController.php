@@ -100,27 +100,11 @@ class PublicController extends Controller
             ->selectRaw('COUNT(*) as total_reviews, AVG(customer_rating) as avg_rating')
             ->first();
 
-        $testimonials = Order::withoutGlobalScopes()
-            ->with('customer:id,name')
-            ->where('tenant_id', $tenant->id)
-            ->where('customer_rating', '>=', 4)
-            ->whereNotNull('customer_feedback')
-            ->where('customer_feedback', '!=', '')
-            ->latest('feedback_at')
-            ->limit(6)
-            ->get()
-            ->map(function (Order $order) {
-                $fullName = trim((string) ($order->customer?->name ?? 'Pelanggan'));
-                $parts = preg_split('/\s+/', $fullName) ?: ['Pelanggan'];
-                $shortName = $parts[0].(isset($parts[1]) ? ' '.mb_substr($parts[1], 0, 1).'.' : '');
-
-                return [
-                    'name' => $shortName,
-                    'rating' => (int) $order->customer_rating,
-                    'feedback' => trim((string) $order->customer_feedback),
-                    'date' => optional($order->feedback_at ?? $order->created_at)->translatedFormat('d M Y'),
-                ];
-            });
+        /**
+         * Belum ada kolom testimoni publik. customer_complaint_text adalah kanal komplain
+         * privat, jadi tidak boleh ditampilkan; bagian testimoni tersembunyi bila kosong.
+         */
+        $testimonials = collect();
 
         $mainBranch = $branches->first();
         $primaryPhone = $tenant->phone_wa ?: $mainBranch?->phone_wa;

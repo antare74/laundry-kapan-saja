@@ -26,7 +26,7 @@ class BillingDisabledTest extends TestCase
         $this->actingAs($owner)
             ->postJson('/api/workspace/billing/invoices', ['package_code' => 'umkm_100k'])
             ->assertStatus(503)
-            ->assertJsonPath('message', 'Pembayaran online belum tersedia. Bulan pertama gratis, hubungi kami untuk perpanjangan.');
+            ->assertJsonPath('message', 'Pembayaran online belum tersedia. Bulan pertama gratis, hubungi kami di cs@kapansaja.com untuk perpanjangan.');
 
         $this->assertSame($before, SubscriptionInvoice::withoutGlobalScopes()->count());
     }
@@ -43,7 +43,7 @@ class BillingDisabledTest extends TestCase
     {
         $owner = User::where('email', 'owner@berkahlaundry.id')->firstOrFail();
 
-        $this->actingAs($owner)->getJson('/api/workspace/bootstrap')->assertJsonPath('payments_enabled', true);
+        $this->actingAs($owner)->getJson('/api/workspace/bootstrap')->assertJsonPath('payments_enabled', true)->assertJsonPath('support_email', 'cs@kapansaja.com');
 
         config(['services.duitku.enabled' => false]);
 

@@ -346,6 +346,7 @@
                 <a href="#modul" class="transition hover:text-blue-700 dark:hover:text-blue-400">Modul</a>
                 <a href="#cara" class="transition hover:text-blue-700 dark:hover:text-blue-400">Alur Cucian</a>
                 <a href="#harga" class="transition hover:text-blue-700 dark:hover:text-blue-400">Harga</a>
+                <a href="mailto:{{ config('app.support_email') }}" class="transition hover:text-blue-700 dark:hover:text-blue-400">{{ config('app.support_email') }}</a>
                 <a href="#faq" class="transition hover:text-blue-700 dark:hover:text-blue-400">Tanya & Jawab</a>
                 @auth
                     <a href="{{ route('workspace') }}" class="transition hover:text-blue-700 dark:hover:text-blue-400">Buka Aplikasi</a>

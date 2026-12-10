@@ -4437,7 +4437,15 @@ export function BillingSubscriptionWindow({ state, service, notify, reload }) {
         <div className="space-y-5 max-w-4xl mx-auto">
             {!paymentsEnabled && (
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm text-amber-900">
-                    Pembayaran online belum tersedia. Bulan pertama gratis, hubungi kami untuk perpanjangan.
+                    Pembayaran online belum tersedia. Bulan pertama gratis, hubungi kami di{' '}
+                    {state.support_email ? (
+                        <a href={`mailto:${state.support_email}`} className="font-semibold underline">
+                            {state.support_email}
+                        </a>
+                    ) : (
+                        'tim kami'
+                    )}{' '}
+                    untuk perpanjangan.
                 </div>
             )}
 

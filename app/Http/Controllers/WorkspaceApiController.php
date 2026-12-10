@@ -227,6 +227,7 @@ class WorkspaceApiController extends Controller
             'audit_logs' => $user->isOwner() ? AuditLog::latest()->limit(40)->get() : [],
             'subscription_invoices' => SubscriptionInvoice::latest()->limit(20)->get(),
             'payments_enabled' => (bool) config('services.duitku.enabled'),
+            'support_email' => config('app.support_email'),
             'guides' => $guides,
             'announcements' => $announcements,
             'metrics' => [

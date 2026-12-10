@@ -271,4 +271,9 @@ class TenantLandingPageTest extends TestCase
             ->assertOk()
             ->assertDontSee('keluhan-privat-jangan-tampil');
     }
+
+    public function test_landing_footer_shows_the_support_email(): void
+    {
+        $this->get(route('landing'))->assertOk()->assertSee('mailto:cs@kapansaja.com', false);
+    }
 }

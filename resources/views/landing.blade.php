@@ -473,6 +473,7 @@
         }
     </script>
     @include('partials.analytics')
+    @include('partials.meta-pixel')
     @include('partials.crisp')
 </body>
 </html>

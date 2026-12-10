@@ -21,8 +21,12 @@
 <body class="bg-sky-50 text-slate-800 overflow-hidden overscroll-none select-none antialiased" style="font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;">
     <div id="laundry-desktop-root" data-mode="{{ $mode }}"></div>
     @include('partials.analytics')
+    @include('partials.meta-pixel', ['conversionOnly' => true])
     @if (session('just_registered'))
-        <script>window.trackEvent && window.trackEvent('Daftar Sukses');</script>
+        <script>
+            window.trackEvent && window.trackEvent('Daftar Sukses');
+            window.metaTrack && window.metaTrack('CompleteRegistration');
+        </script>
     @endif
     @include('partials.crisp')
 </body>

@@ -46,6 +46,10 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL').'/auth/google/callback'),
     ],
 
+    'meta_pixel' => [
+        'id' => env('META_PIXEL_ID'),
+    ],
+
     'analytics' => [
         'provider' => env('ANALYTICS_PROVIDER'),
         'site_id' => env('ANALYTICS_SITE_ID'),

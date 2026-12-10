@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class LegalAndSupportTest extends TestCase
@@ -54,5 +55,14 @@ class LegalAndSupportTest extends TestCase
         $this->get(route('landing'))->assertOk()->assertSee('client.crisp.chat', false)->assertSee('abc-123', false);
         $this->get(route('login'))->assertOk()->assertSee('client.crisp.chat', false);
         $this->get(route('legal.terms'))->assertOk()->assertSee('client.crisp.chat', false);
+    }
+
+    public function test_scheduler_heartbeat_is_recorded_when_the_schedule_runs(): void
+    {
+        Cache::forget('scheduler:heartbeat');
+
+        $this->artisan('schedule:run')->assertSuccessful();
+
+        $this->assertNotNull(Cache::get('scheduler:heartbeat'));
     }
 }

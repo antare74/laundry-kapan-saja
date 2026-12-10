@@ -4,6 +4,7 @@ use App\Models\OrderPhoto;
 use App\Models\Tenant;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
@@ -43,3 +44,6 @@ Artisan::command('saas:housekeeping', function () {
 
 Schedule::command('saas:housekeeping')->hourly();
 Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();
+
+// Penanda bahwa cron schedule:run berjalan; dibaca lewat Cache::get('scheduler:heartbeat').
+Schedule::call(fn () => Cache::forever('scheduler:heartbeat', now()->toIso8601String()))->everyMinute()->name('scheduler-heartbeat');
